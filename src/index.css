@@ -1,0 +1,253 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: var(--app-font-sans, "Manrope", ui-sans-serif, system-ui, -apple-system, sans-serif);
+  --font-serif: var(--app-font-serif, "Instrument Serif", Georgia, "Times New Roman", serif);
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+  --color-ink: var(--text-primary);
+  --color-muted: var(--text-secondary);
+  --color-line: var(--border-subtle);
+  --color-accent: var(--accent-primary);
+  --color-accent-hover: var(--accent-hover);
+  --color-success: var(--status-success);
+  --color-warning: var(--status-warning);
+  --color-danger: var(--status-danger);
+  --color-info: var(--status-info);
+}
+
+:root {
+  --app-font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --app-font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+
+  --bg-canvas: #f5f5f2;
+  --bg-surface: #ffffff;
+  --bg-elevated: #fafaf8;
+  --text-primary: #20221f;
+  --text-secondary: #686d66;
+  --border-subtle: #e6e7e1;
+  --accent-primary: #d65d38;
+  --accent-hover: #b94b2d;
+  --accent-soft: rgba(214, 93, 56, 0.08);
+  --status-success: #267a55;
+  --status-warning: #a96b19;
+  --status-danger: #b84444;
+  --status-info: #426c9c;
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(104, 109, 102, 0.28);
+  --scrollbar-thumb-hover: rgba(104, 109, 102, 0.52);
+  color-scheme: light;
+}
+
+.dark {
+  --bg-canvas: #141513;
+  --bg-surface: #1b1d1a;
+  --bg-elevated: #222521;
+  --text-primary: #ecede8;
+  --text-secondary: #9b9f98;
+  --border-subtle: #2d302b;
+  --accent-primary: #e06b47;
+  --accent-hover: #eb7c5a;
+  --accent-soft: rgba(224, 107, 71, 0.14);
+  --status-success: #3aa675;
+  --status-warning: #d49438;
+  --status-danger: #db6060;
+  --status-info: #6693c4;
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(155, 159, 152, 0.24);
+  --scrollbar-thumb-hover: rgba(155, 159, 152, 0.48);
+  color-scheme: dark;
+}
+
+/* Personalization Accent Palettes (Light & Dark calibrated) */
+:root[data-accent="emerald"] {
+  --accent-primary: #1f7a54;
+  --accent-hover: #176042;
+  --accent-soft: rgba(31, 122, 84, 0.09);
+}
+.dark[data-accent="emerald"] {
+  --accent-primary: #34a876;
+  --accent-hover: #47be8b;
+  --accent-soft: rgba(52, 168, 118, 0.16);
+}
+
+:root[data-accent="cobalt"] {
+  --accent-primary: #2b5ea7;
+  --accent-hover: #214b87;
+  --accent-soft: rgba(43, 94, 167, 0.09);
+}
+.dark[data-accent="cobalt"] {
+  --accent-primary: #578ee0;
+  --accent-hover: #6fa0e8;
+  --accent-soft: rgba(87, 142, 224, 0.16);
+}
+
+:root[data-accent="burgundy"] {
+  --accent-primary: #8c2d46;
+  --accent-hover: #702136;
+  --accent-soft: rgba(140, 45, 70, 0.09);
+}
+.dark[data-accent="burgundy"] {
+  --accent-primary: #cc5877;
+  --accent-hover: #da6f8b;
+  --accent-soft: rgba(204, 88, 119, 0.16);
+}
+
+:root[data-accent="amber"] {
+  --accent-primary: #b46917;
+  --accent-hover: #945410;
+  --accent-soft: rgba(180, 105, 23, 0.09);
+}
+.dark[data-accent="amber"] {
+  --accent-primary: #de923b;
+  --accent-hover: #e8a454;
+  --accent-soft: rgba(222, 146, 59, 0.16);
+}
+
+:root[data-accent="slate"] {
+  --accent-primary: #3c4a57;
+  --accent-hover: #2b3640;
+  --accent-soft: rgba(60, 74, 87, 0.09);
+}
+.dark[data-accent="slate"] {
+  --accent-primary: #8ba0b5;
+  --accent-hover: #a2b5c8;
+  --accent-soft: rgba(139, 160, 181, 0.16);
+}
+
+/* Personalization Font Pairings */
+:root[data-fonts="editorial"] {
+  --app-font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --app-font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+:root[data-fonts="executive"] {
+  --app-font-serif: "Playfair Display", Georgia, serif;
+  --app-font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+}
+:root[data-fonts="architectural"] {
+  --app-font-serif: "Fraunces", Georgia, serif;
+  --app-font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+:root[data-fonts="contemporary"] {
+  --app-font-serif: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --app-font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scrollbar-thumb-hover);
+  }
+
+  html,
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--app-font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+
+  .dark body {
+    letter-spacing: 0.008em;
+  }
+
+  h1,
+  h2,
+  .font-editorial {
+    font-family: var(--app-font-serif);
+    text-wrap: balance;
+    font-weight: 400;
+  }
+
+  .font-mono-data {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Responsive single-line tables with crisp truncation instead of messy 2-line wraps */
+  table th {
+    white-space: nowrap;
+  }
+
+  table td {
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+
+  table td > div {
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    &:focus-visible {
+      outline: 2px solid var(--accent-primary);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes subtle-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--bg-elevated) 25%,
+    var(--border-subtle) 50%,
+    var(--bg-elevated) 75%
+  );
+  background-size: 200% 100%;
+  animation: subtle-shimmer 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,2955 @@
+# ENTERPRISE MANAGEMENT PLATFORM
+## Complete Product Architecture, UI/UX Design & Engineering Specification
+
+Build a complete, production-quality Enterprise Management Platform using **React for the frontend and Node.js for the backend**.
+
+This is a multi-enterprise management ecosystem designed to manage holding groups, single enterprises, primary brands, owned listings, linked businesses, branches, administrators, subscriptions, documents, and category-specific business operations.
+
+The product must be fully interactive, responsive, accessible, secure, and genuinely functional.
+
+Do not create a generic admin dashboard. Build a carefully structured enterprise product with a distinctive visual identity, strong information architecture, clear hierarchy, and role-specific experiences.
+
+---
+
+# 01. PRODUCT FOUNDATION
+
+## 1.1 Core architecture
+
+The system must support two enterprise structures.
+
+### A. Holding Group
+
+A holding group manages multiple primary brands.
+
+Example:
+
+- Enterprise: MIDROC
+- Enterprise type: Holding Group
+- Head Office: MIDROC Head Office
+- Primary brands:
+  - Sheraton
+  - MOHA
+
+Each primary brand has its own administrators, listings, operational configurations, and permissions.
+
+Sheraton can have:
+
+- Owned listings: Aqua Spa, Club.
+- Linked businesses: Stagioni Restaurant.
+
+### B. Single Enterprise
+
+A single enterprise operates one primary brand, which can have multiple branches.
+
+Example:
+
+- Enterprise: Haile Resort
+- Enterprise type: Single Enterprise
+- Head Office: Haile Resort Head Office
+- Primary brand: Haile Resort
+- Branches created by the Head Office.
+
+Branches:
+- Haile Resort Hawassa — Headquarters.
+- Haile Resort Addis.
+- Haile Resort Ziway.
+- Haile Resort Arba Minch.
+- Additional locations when required.
+
+The enterprise itself must not have branches. Branches belong to the primary brand.
+
+Only one active headquarters should exist per brand.
+
+## 1.2 Organizational hierarchy
+
+Use the following logical architecture:
+
+```text
+PLATFORM
+│
+├── SUPER ADMIN
+│
+├── HOLDING GROUP: MIDROC
+│   │
+│   ├── MIDROC HEAD OFFICE
+│   │
+│   ├── BRAND: SHERATON
+│   │   ├── Sheraton Brand Admin
+│   │   ├── Owned Listing: Aqua Spa
+│   │   ├── Owned Listing: Club
+│   │   └── Linked Business: Stagioni
+│   │       └── Stagioni Listing Manager
+│   │
+│   └── BRAND: MOHA
+│
+└── SINGLE ENTERPRISE: HAILE RESORT
+    │
+    ├── HAILE RESORT HEAD OFFICE
+    │
+    └── BRAND: HAILE RESORT
+        ├── Headquarters: Hawassa
+        ├── Branch: Addis
+        ├── Branch: Ziway
+        └── Branch: Arba Minch
+```
+
+Important architectural rules:
+
+1. Every enterprise has one primary organizational identity.
+2. Holding Groups can have multiple primary brands.
+3. Single Enterprises have one primary brand by default.
+4. Enterprise Head Office controls its authorized brands.
+5. Brand Admin manages only assigned brands.
+6. Listing Managers manage only assigned listings.
+7. Linked businesses retain their independent ownership.
+8. Linking never transfers ownership.
+9. A linked business must have an approved relationship before appearing as an active linked business.
+10. Capacity limits are enforced by the backend.
+11. An administrator can have multiple scoped assignments, but never gains access outside those assignments.
+
+---
+
+# 02. DESIGN DIRECTION & VISUAL IDENTITY
+
+## 2.1 Creative direction
+
+Create an interface that feels like a premium enterprise software product: editorial, minimal, confident, modern, and engaging.
+
+Reference the clarity and usability of exceptional products such as Linear, Stripe, Ramp, and well-designed enterprise applications.
+
+Do not copy their interfaces.
+
+Create an independent visual identity.
+
+The product should feel:
+- Professional without looking corporate and dull.
+- Minimal without looking empty.
+- Vibrant without looking childish.
+- Sophisticated without being difficult.
+- Dense enough for enterprise data, but never visually overwhelming.
+
+## 2.2 Typography
+
+Use one coherent font family system with two complementary families.
+
+**Body and interface:** A modern, highly readable sans-serif.
+
+Preferred direction:
+- Manrope, or
+- another carefully selected modern grotesk sans-serif.
+
+Use for:
+- Navigation.
+- Tables.
+- Form labels.
+- Inputs.
+- Buttons.
+- Descriptions.
+- Body copy.
+- Notifications.
+- Charts.
+- Data and metadata.
+
+**Headings:** A modern, curvy editorial serif.
+
+Preferred direction:
+- Instrument Serif, or
+- another elegant contemporary serif with distinctive curved letterforms.
+
+Use for:
+- Page titles.
+- Dashboard headlines.
+- Important section headings.
+- Major empty-state headlines.
+- Selected editorial moments.
+
+Do not use the serif for dense tables, navigation, form labels, or long descriptions.
+
+Use consistent type scales and accessible line heights.
+
+## 2.3 Color direction
+
+Build a restrained neutral foundation with one distinctive primary accent and supporting semantic colors.
+
+Suggested palette:
+
+| Token | Light theme |
+|---|---|
+| Main background | #F5F5F2 |
+| Surface | #FFFFFF |
+| Elevated surface | #FAFAF8 |
+| Primary text | #20221F |
+| Secondary text | #686D66 |
+| Subtle border | #E6E7E1 |
+| Primary accent | #D65D38 |
+| Accent hover | #B94B2D |
+| Success | #267A55 |
+| Warning | #A96B19 |
+| Danger | #B84444 |
+| Information | #426C9C |
+
+Use accent colors intentionally for primary actions, selected navigation, interactive chart highlights, and important states.
+
+Do not color every card.
+
+Avoid:
+- Rainbow gradients.
+- Neon backgrounds.
+- Excessive shadows.
+- Glassmorphism.
+- Blur-heavy navigation.
+- Generic purple-and-black dashboards.
+- Decorative dot patterns.
+- Excessive badges.
+- Unnecessary colored left borders.
+
+## 2.4 Dark mode
+
+Provide three appearance options:
+
+- Light.
+- Dark.
+- System.
+
+Dark mode must have a separately designed palette rather than simply inverting the light theme.
+
+Use dark neutral surfaces, clear text contrast, restrained accent colors, and distinguishable borders.
+
+Persist the preference per user.
+
+Avoid pure black backgrounds and excessively bright text.
+
+## 2.5 Design tokens
+
+Use a consistent 4px/8px spacing system.
+
+Recommended layout:
+
+- Main sidebar: 248px expanded.
+- Collapsed sidebar: 72px.
+- Header: 68px.
+- Main content maximum width: 1600px.
+- Page padding: 28–32px desktop.
+- Tablet padding: 20px.
+- Mobile padding: 16px.
+- Card radius: 12–16px.
+- Modal radius: 16px.
+- Input height: 44–48px.
+- Minimum interactive touch target: 44 × 44px.
+
+Do not make everything a card. Use whitespace, typography, dividers, tables, and structured sections.
+
+## 2.6 Icons
+
+Use Solar Icons.
+
+- Linear icons by default.
+- Bold icons for active or selected states.
+- Consistent icon sizing.
+- No mixed icon libraries.
+- No decorative emoji icons in production UI.
+
+## 2.7 Motion
+
+Use sophisticated, lightweight motion.
+
+Recommended:
+- Sidebar expansion: 180–220ms.
+- Dropdowns: 140–180ms.
+- Modal entrance: 180–220ms.
+- Page transitions: 180–240ms.
+- Hover transitions: 120–160ms.
+- Skeleton shimmer: subtle and low contrast.
+
+Use Framer Motion or Motion for React where appropriate.
+
+Motion must never delay interaction or create unnecessary loading.
+
+Respect `prefers-reduced-motion`.
+
+Do not animate every element independently.
+
+---
+
+# 03. GLOBAL APPLICATION STRUCTURE
+
+## 3.1 Application shell
+
+Build a consistent application shell with:
+
+1. Left navigation.
+2. Top application bar.
+3. Persistent enterprise or workspace context.
+4. Main content area.
+5. Context-sensitive page actions.
+6. Notifications.
+7. User profile menu.
+
+### Desktop layout
+
+The sidebar should be fixed and collapsible.
+
+The top bar should contain:
+- Current workspace.
+- Breadcrumbs.
+- Global search.
+- Keyboard shortcut hint.
+- Notification center.
+- Appearance selector.
+- User profile.
+
+### Tablet layout
+
+- Sidebar collapses into a compact rail or drawer.
+- Tables become horizontally scrollable only when necessary.
+- Filters use a responsive popover or sheet.
+- Content maintains readable spacing.
+
+### Mobile layout
+
+- Sidebar becomes a navigation drawer.
+- Use a compact top bar.
+- Important actions remain easy to reach.
+- Tables transform into readable record cards when appropriate.
+- Complex forms use full-screen or near-full-screen sheets.
+- Modals adapt to bottom sheets on mobile.
+- Never allow horizontal page overflow.
+- Keep destructive actions separated from primary actions.
+
+---
+
+# 04. ROLE-BASED ACCESS CONTROL
+
+This is a foundational feature, not an optional UI detail.
+
+Each role must have a different experience.
+
+Changing the demo role must change:
+- Dashboard.
+- Navigation.
+- Enterprise context.
+- Visible data.
+- Available actions.
+- Tables.
+- Metrics.
+- Notifications.
+- Settings.
+- Activity history.
+- Tutorials.
+
+Do not merely change the role label.
+
+## 4.1 Role 1: Super Admin
+
+Scope: Entire platform.
+
+Can:
+- Create enterprises.
+- Select Holding Group or Single Enterprise.
+- Create initial draft brands.
+- Configure maximum brand or branch capacity.
+- Assign subscriptions.
+- Invite administrators.
+- Assign administrators to specific enterprises, brands, or listings.
+- Manage and revoke assignments.
+- Suspend enterprises.
+- Archive enterprises.
+- Restore archived enterprises subject to policy.
+- Manage global industry categories.
+- View all enterprise records.
+- Manage global subscription plans.
+- Review enterprise usage.
+- View global audit logs.
+- Manage platform settings.
+- Export authorized platform reports.
+
+Cannot:
+- Bypass security controls.
+- Read users' permanent passwords.
+- Automatically access private operational data just because they are Super Admin.
+- Change ownership through a linking operation.
+
+Sensitive data access must be explicit, authorized, and audited.
+
+## 4.2 Role 2: MIDROC Head Office Admin
+
+Scope: MIDROC only.
+
+Can:
+- View MIDROC overview.
+- Complete initial Sheraton and MOHA brand setup.
+- Manage primary brands.
+- Invite authorized brand administrators, subject to assigned permissions.
+- Manage owned listings.
+- Review linking requests.
+- Approve or decline business linking requests.
+- View authorized enterprise documents.
+- Manage assigned users.
+- View subscription usage.
+- View MIDROC activity logs.
+- Export permitted enterprise reports.
+
+Cannot:
+- View Haile Resort.
+- View another holding group's private data.
+- Change platform subscription plans.
+- Suspend or archive MIDROC.
+- Access Super Admin audit logs.
+- Manage global industries or platform settings.
+
+## 4.3 Role 3: Sheraton Brand Admin
+
+Scope: Sheraton and its authorized owned listings.
+
+Can:
+- Manage Sheraton brand profile.
+- Create owned listings.
+- Manage Aqua Spa and Club.
+- Review and process linking requests if granted that permission.
+- Assign Listing Managers within permitted scope.
+- View linked businesses.
+- Manage authorized brand-level content.
+- Access brand reports.
+- View Sheraton activity logs.
+
+Cannot:
+- View MOHA private information.
+- View Haile Resort.
+- Access MIDROC subscription administration.
+- Change enterprise ownership.
+- Access Super Admin audit logs.
+- Access unrelated listing financial or customer data.
+
+## 4.4 Role 4: Haile Resort Full Head Office Admin
+
+Scope: Haile Resort enterprise and its primary brand.
+
+Can:
+- Manage the enterprise's primary brand.
+- Create branches.
+- Edit branches.
+- Designate a headquarters.
+- Transfer headquarters designation.
+- Manage branch administrators.
+- Manage listings and operational configurations.
+- Manage enterprise documents.
+- View branch performance.
+- Export authorized reports.
+- View enterprise activity logs.
+
+Cannot:
+- View MIDROC.
+- Create additional enterprise parents.
+- Exceed maximum branch capacity.
+- Manage global subscriptions.
+- Access Super Admin controls.
+
+## 4.5 Role 5: Stagioni Restaurant Brand Manager
+
+Scope: Stagioni Restaurant only.
+
+Stagioni remains independently owned and linked to Sheraton.
+
+Can:
+- Manage Stagioni restaurant profile.
+- Create menus.
+- Create menu categories.
+- Add and edit menu items.
+- Update item prices.
+- Update availability.
+- Upload food images.
+- Archive or delete menu items with confirmation.
+- Manage restaurant operating hours.
+- Manage reservations if enabled.
+- View assigned operational analytics.
+- View Stagioni activity logs.
+- Manage permitted profile and security settings.
+
+Cannot:
+- Access Sheraton's enterprise workspace.
+- Access MIDROC.
+- Approve its own linking request.
+- Manage Sheraton's owned listings.
+- Access other linked businesses.
+- Change enterprise relationships.
+- View Sheraton's private administrative records.
+
+## 4.6 Permission architecture
+
+Implement granular permissions instead of relying on role names alone.
+
+Permission format:
+
+`resource.action`
+
+Examples:
+
+- `enterprise.create`
+- `enterprise.view`
+- `enterprise.suspend`
+- `enterprise.archive`
+- `brand.create`
+- `brand.update`
+- `listing.create`
+- `listing.update`
+- `linking_request.approve`
+- `branch.create`
+- `branch.set_headquarters`
+- `menu.create`
+- `menu.delete`
+- `booking.manage`
+- `document.view`
+- `report.export`
+- `user.invite`
+- `user.assign_role`
+- `audit_log.view`
+
+Every permission must be validated by the backend.
+
+Implement:
+- Role-based access control.
+- Resource-level authorization.
+- Enterprise-level data isolation.
+- Brand and listing scoping.
+- Row-level security where supported.
+- Server-side authorization middleware.
+- Audit logging for privileged actions.
+- Explicit deny-by-default behavior.
+
+Never rely on hiding frontend buttons as the only access control.
+
+---
+
+# 05. SUPER ADMIN EXPERIENCE
+
+## 5.1 Super Admin navigation
+
+Organize the sidebar into meaningful groups.
+
+**OVERVIEW**
+- Dashboard
+
+**ORGANIZATION**
+- Enterprises
+- Administrators
+- Industries
+- Business Categories
+
+**OPERATIONS**
+- Subscriptions & Billing
+- Documents
+- Linking Requests
+
+**GOVERNANCE**
+- Audit Logs
+- Security Center
+
+**SYSTEM**
+- Settings
+- Help & Documentation
+
+Use collapsible navigation groups with clear active states.
+
+Do not overwhelm the sidebar with every possible feature.
+
+## 5.2 Super Admin dashboard
+
+Build an actionable overview, not a wall of KPIs.
+
+Top section:
+
+Heading: `Good evening`
+
+Subtitle: `Here's what needs your attention across the platform.`
+
+Primary action:
+`Create enterprise`
+
+Show only the most important metrics:
+
+- Total active enterprises.
+- Active primary brands.
+- Pending administrator invitations.
+- Pending linking requests.
+- Suspended enterprises.
+
+Below the metrics:
+
+**Operational attention**
+- Enterprise suspensions requiring review.
+- Invitations awaiting activation.
+- Linking requests awaiting action.
+- Subscription issues.
+- Enterprises nearing capacity.
+
+**Enterprise activity**
+A timeline of important actions.
+
+**Enterprise distribution**
+A simple chart showing holding groups versus single enterprises.
+
+**Subscription overview**
+A concise chart showing plan distribution and subscription health.
+
+**Recent platform changes**
+A compact table showing:
+- Actor.
+- Action.
+- Resource.
+- Date.
+- Result.
+
+All dashboard cards should navigate to their relevant sections.
+
+## 5.3 Enterprise directory
+
+Navigation: Organization → Enterprises.
+
+First screen: enterprise categories.
+
+Show two principal structure cards:
+
+### Holding Groups
+Description: Organizations managing multiple primary brands.
+
+### Single Enterprises
+Description: Standalone enterprises managing their primary brand and branches.
+
+Each card displays:
+- Total registered.
+- Active.
+- Suspended.
+- Draft.
+
+Selecting a card opens its enterprise table.
+
+### Industry classification
+
+Enterprise structure and industry are separate dimensions.
+
+Do not create a different organizational hierarchy for banks, hotels, telecoms, or real estate companies.
+
+Each enterprise has:
+- An enterprise structure type.
+- One or more industry classifications.
+- A primary industry.
+
+Provide an industry directory with categories such as:
+
+**Financial Services**
+- Commercial Banking.
+- Microfinance.
+- Insurance.
+- Investment and Capital Markets.
+
+**Telecommunications & Technology**
+- Telecommunications.
+- Internet Service Providers.
+- Software and IT.
+- Digital Services.
+
+**Real Estate & Construction**
+- Real Estate Development.
+- Property Management.
+- Construction.
+- Architecture and Engineering.
+
+**Hospitality & Tourism**
+- Hotels and Resorts.
+- Restaurants and Fine Dining.
+- Travel and Tourism.
+- Leisure and Recreation.
+
+**Food & Beverage**
+- Food Manufacturing.
+- Beverage Production.
+- Distribution.
+- Retail Food.
+
+**Healthcare**
+- Hospitals.
+- Clinics.
+- Pharmaceuticals.
+- Diagnostic Services.
+
+**Retail & Commerce**
+- Supermarkets.
+- Consumer Retail.
+- Wholesale and Distribution.
+- E-commerce.
+
+**Education**
+- Schools.
+- Universities.
+- Training Institutions.
+
+**Transportation & Logistics**
+- Airlines.
+- Logistics.
+- Transportation.
+- Warehousing.
+
+**Manufacturing & Industry**
+- Industrial Manufacturing.
+- Automotive.
+- Textile and Apparel.
+- Industrial Processing.
+
+**Professional Services**
+- Consulting.
+- Legal Services.
+- Accounting.
+- Business Services.
+
+Industry categories must be manageable by authorized Super Admins.
+
+Allow adding, editing, archiving, and reordering industry categories through contextual menus.
+
+Clicking an industry opens an industry-specific enterprise table.
+
+For example:
+
+Industries → Financial Services → Commercial Banking.
+
+Display all enterprises assigned to that industry, with filters for structure, subscription, status, and location.
+
+Do not confuse industry categories with Holding Group or Single Enterprise types.
+
+## 5.4 Enterprise tables
+
+Holding Group table columns:
+
+- Enterprise.
+- Enterprise ID.
+- Industry.
+- Subscription.
+- Brands used / maximum.
+- Assigned administrators.
+- Status.
+- Created date.
+- Three-dot actions.
+
+Single Enterprise table columns:
+
+- Enterprise.
+- Enterprise ID.
+- Industry.
+- Subscription.
+- Branches used / maximum.
+- Assigned administrators.
+- Status.
+- Created date.
+- Three-dot actions.
+
+Features:
+- Search.
+- Sorting.
+- Filters.
+- Pagination.
+- Column visibility.
+- Bulk selection for permitted actions.
+- Export CSV.
+- Empty states.
+- Loading skeletons.
+- Error recovery.
+
+Every record must have a three-dot action menu.
+
+Available actions:
+- View enterprise.
+- Edit enterprise.
+- Manage administrators.
+- View subscription.
+- Suspend enterprise.
+- Archive enterprise.
+
+Do not place destructive actions as prominent buttons in every row.
+
+## 5.5 Create enterprise flow
+
+Open a dedicated creation workflow.
+
+Step 1: Choose structure.
+
+Two large selectable options:
+
+**Holding Group**
+Manages multiple independent brands.
+
+**Single Enterprise**
+Manages one primary brand with optional branches.
+
+Step 2: Enterprise details.
+
+Fields:
+- Legal name.
+- Display name.
+- Enterprise identifier, generated automatically.
+- Industry.
+- Primary business category.
+- Country.
+- City.
+- Address.
+- Website.
+- Contact email.
+- Contact phone.
+- Logo.
+- Description.
+
+Step 3: Capacity.
+
+For Holding Group:
+- Maximum primary brands.
+
+For Single Enterprise:
+- Maximum branches.
+
+Capacity values must be positive integers within platform limits.
+
+Show a live usage indicator after creation.
+
+Do not force the enterprise to create every permitted brand or branch.
+
+Step 4: Subscription.
+
+- Select plan.
+- Billing cycle.
+- Start date.
+- Renewal information.
+- Included features.
+- Maximum operational capacity.
+- Additional entitlements if permitted.
+
+Step 5: Initial primary brand.
+
+Holding Group:
+- Add Sheraton.
+- Add MOHA.
+- Add more brands if required and within capacity.
+
+Single Enterprise:
+- Create the Haile Resort primary brand.
+
+Initial brands must be marked Draft.
+
+Step 6: Head Office setup.
+
+- Head Office display name.
+- Assigned administrator.
+- Administrator email.
+- Role.
+- Initial permission scope.
+
+Step 7: Review.
+
+Show a complete summary.
+
+Final action:
+`Create enterprise`
+
+On success:
+- Create enterprise.
+- Create primary brand records.
+- Create the Head Office workspace.
+- Generate administrator invitation.
+- Record audit events.
+- Display success confirmation.
+- Navigate to the enterprise detail workspace.
+
+Do not create duplicate records if a request is submitted twice.
+
+## 5.6 Enterprise detail workspace
+
+Use a consistent enterprise header with:
+- Logo.
+- Name.
+- Enterprise structure.
+- Enterprise ID.
+- Status.
+- Subscription.
+- Primary industry.
+- Contextual action menu.
+
+Tabs:
+
+1. Overview.
+2. Brands.
+3. Administrators.
+4. Subscription.
+5. Documents.
+6. Activity.
+
+### Overview
+
+Display:
+- Enterprise summary.
+- Active brand count.
+- Capacity usage.
+- Assigned administrators.
+- Subscription health.
+- Recent changes.
+- Pending tasks.
+
+### Brands
+
+For MIDROC:
+
+Sheraton — Draft.
+
+MOHA — Draft.
+
+Each brand record has:
+- Name.
+- Category.
+- Status.
+- Assigned Brand Admin.
+- Listings.
+- Created date.
+
+Three-dot actions:
+- View brand.
+- Edit brand.
+- Assign administrator.
+- Activate brand.
+- Archive brand.
+
+### Administrators
+
+Display:
+- Name.
+- Email.
+- Role.
+- Assigned scope.
+- Invitation status.
+- Last activity.
+- Three-dot menu.
+
+### Subscription
+
+Show:
+- Current plan.
+- Billing status.
+- Brand capacity.
+- Branch capacity where applicable.
+- Usage.
+- Renewal date.
+- Included modules.
+
+### Documents
+
+Allow:
+- Upload.
+- Preview.
+- Download.
+- Categorize.
+- Archive.
+- Permission-controlled access.
+
+### Activity
+
+Show chronological enterprise events.
+
+---
+
+# 06. ADMINISTRATOR INVITATION & SECURE ONBOARDING
+
+## 6.1 Super Admin invitation workflow
+
+The Super Admin controls administrator creation and assignment.
+
+Create administrator flow:
+
+Step 1:
+- Full name.
+- Email address.
+- Optional phone number.
+
+Step 2:
+Select role:
+- Enterprise Head Office Admin.
+- Brand Admin.
+- Listing Manager.
+
+Step 3:
+Select scope.
+
+Examples:
+- MIDROC Head Office.
+- Sheraton.
+- Stagioni Restaurant.
+- Haile Resort Head Office.
+
+The scope selector must only display compatible entities.
+
+Step 4:
+Assign permissions.
+
+Show a clear permission summary.
+
+Allow only permissions within the Super Admin's administrative policy.
+
+Step 5:
+Generate a one-time temporary credential.
+
+The credential must:
+- Be securely generated.
+- Be shown only once to the authorized Super Admin.
+- Be stored only as a secure hash.
+- Expire after a configurable period.
+- Be invalidated after successful activation.
+- Never be retrievable in plaintext.
+
+The Super Admin securely provides the temporary credential to the intended administrator.
+
+Send an email invitation containing the activation instructions, not the plaintext password.
+
+Step 6:
+Confirm invitation.
+
+Display:
+- Administrator name.
+- Email.
+- Role.
+- Scope.
+- Invitation expiry.
+- Activation status.
+
+## 6.2 First login
+
+The invited administrator opens the application.
+
+Screen 1:
+Email and temporary password.
+
+Screen 2:
+Temporary password validation.
+
+Screen 3:
+Mandatory permanent password creation.
+
+Password rules:
+- Minimum 12 characters.
+- Check against compromised/common passwords where feasible.
+- Support password managers.
+- Password visibility toggle.
+- Confirm password.
+- Clear validation messages.
+
+Screen 4:
+Security preferences.
+
+- Configure MFA.
+- Review active session information.
+- Confirm account details.
+
+Screen 5:
+Welcome tutorial.
+
+Once completed:
+- Invalidate temporary credential.
+- Store permanent password securely using a modern password hashing algorithm.
+- Activate the account.
+- Record audit events.
+- Send account activation notification.
+
+Expired credentials must have a secure resend or regeneration flow.
+
+Never allow temporary passwords to remain valid after permanent password creation.
+
+## 6.3 Password reset and email notifications
+
+Implement automated email notifications for:
+
+- Administrator invitations.
+- Account activation.
+- Password reset requests.
+- Password changes.
+- Suspicious sign-in activity.
+- New device sign-in.
+- MFA changes.
+- Account suspension.
+- Permission changes.
+- Administrator assignment changes.
+- Security incidents.
+
+Password reset workflow:
+
+1. User selects Forgot Password.
+2. Enters email.
+3. System returns a generic confirmation to prevent account enumeration.
+4. Email contains a single-use, short-lived reset link.
+5. User creates a new password.
+6. All relevant active sessions are revoked.
+7. Security notification is sent.
+8. Audit event is recorded.
+
+Use a transactional email provider through the backend. Email delivery must have retry handling and delivery status tracking.
+
+---
+
+# 07. MIDROC HEAD OFFICE WORKSPACE
+
+Role: Enterprise Head Office Admin.
+
+The interface must be noticeably different from Super Admin.
+
+## 7.1 Navigation
+
+**WORKSPACE**
+- Dashboard.
+
+**ORGANIZATION**
+- Brands.
+- Listings.
+- Linked Businesses.
+
+**PEOPLE**
+- Administrators.
+- Invitations.
+
+**OPERATIONS**
+- Documents.
+- Reports.
+
+**GOVERNANCE**
+- Activity Log.
+
+**ACCOUNT**
+- Settings.
+- Help.
+
+Do not show:
+- Global enterprise directory.
+- Global subscription administration.
+- Platform audit logs.
+- Other enterprises.
+- Global industry management.
+
+## 7.2 Dashboard
+
+Heading:
+`MIDROC Head Office`
+
+Subtitle:
+`Manage your brands and business relationships.`
+
+Metrics:
+- Active primary brands.
+- Active listings.
+- Pending linking requests.
+- Administrator invitations requiring attention.
+
+Attention section:
+- Sheraton draft setup.
+- MOHA draft setup.
+- Stagioni linking request.
+- Pending administrator activation.
+
+Brand overview:
+- Sheraton.
+- MOHA.
+
+Each brand card navigates to its workspace.
+
+## 7.3 Brand management
+
+For each primary brand:
+- View.
+- Edit.
+- Complete setup.
+- Activate.
+- Assign Brand Admin.
+- View listings.
+
+All record-level actions use three-dot menus.
+
+## 7.4 Owned listings
+
+Head Office can create owned listings under an authorized brand.
+
+Example:
+
+Sheraton → Add Listing.
+
+Options:
+
+1. Create owned listing.
+2. Request business linking.
+
+Owned listing creation fields:
+- Listing name.
+- Business category.
+- Description.
+- Logo.
+- Cover image.
+- Location.
+- Contact information.
+- Operational details.
+- Assigned manager.
+- Enabled modules.
+
+Examples:
+- Aqua Spa.
+- Club.
+
+After creation, the listing appears under Sheraton's owned listings.
+
+## 7.5 Linked businesses
+
+Display:
+- Business name.
+- Business owner.
+- Business category.
+- Request date.
+- Relationship status.
+- Requested permissions.
+- Three-dot menu.
+
+Statuses:
+- Pending.
+- Approved.
+- Declined.
+- Cancelled.
+- Expired.
+- Revoked.
+- Unlinked.
+
+Review modal:
+
+Title:
+`Review linking request`
+
+Description:
+`Stagioni is requesting to connect its restaurant listing with Sheraton.`
+
+Show:
+- Business profile.
+- Ownership information.
+- Category.
+- Contact details.
+- Requested relationship.
+- Requested data visibility.
+- Permissions being requested.
+
+Actions:
+- Approve request.
+- Decline request.
+
+Decline requires a reason.
+
+Approval requires explicit confirmation.
+
+On approval:
+- Create the relationship.
+- Preserve independent ownership.
+- Grant only approved permissions.
+- Notify both parties.
+- Add audit events.
+
+Unlinking must also require confirmation and explain the impact.
+
+---
+
+# 08. SHERATON BRAND ADMIN WORKSPACE
+
+Role: Sheraton Brand Admin.
+
+Scope: Sheraton only.
+
+## 8.1 Navigation
+
+**WORKSPACE**
+- Dashboard.
+
+**BRAND**
+- Brand Overview.
+- Brand Profile.
+
+**BUSINESSES**
+- Owned Listings.
+- Linked Businesses.
+
+**MANAGEMENT**
+- Listing Managers.
+- Invitations.
+
+**REPORTING**
+- Reports.
+
+**GOVERNANCE**
+- Activity Log.
+
+**ACCOUNT**
+- Settings.
+- Help.
+
+## 8.2 Dashboard
+
+Heading:
+`Sheraton`
+
+Subtitle:
+`Manage your brand and its business operations.`
+
+Metrics:
+- Active owned listings.
+- Linked businesses.
+- Pending linking requests.
+- Listing managers.
+
+Show:
+- Aqua Spa.
+- Club.
+- Stagioni.
+
+Separate owned and linked sections visually.
+
+## 8.3 Brand profile
+
+Editable fields:
+- Brand name.
+- Logo.
+- Description.
+- Industry.
+- Category.
+- Website.
+- Contact information.
+- Brand imagery.
+
+## 8.4 Create listing
+
+Sheraton Brand Admin must be able to create owned listings when the assigned permission allows it.
+
+Create listing workflow:
+
+Step 1: Choose relationship.
+
+- Owned listing.
+- Linked business request.
+
+Step 2: Enter business details.
+
+Step 3: Select category.
+
+Step 4: Configure modules.
+
+Step 5: Assign Listing Manager.
+
+Step 6: Review and create.
+
+Do not permit a brand administrator to create an independent enterprise through this workflow.
+
+## 8.5 Owned listings management
+
+Show Aqua Spa and Club.
+
+Each record:
+- Listing name.
+- Category.
+- Operational status.
+- Manager.
+- Enabled modules.
+- Last updated.
+
+Three-dot menu:
+- View listing.
+- Edit listing.
+- Assign manager.
+- Manage modules.
+- Suspend listing.
+- Archive listing.
+
+Every action opens a relevant confirmation or editing modal.
+
+## 8.6 Linked businesses management
+
+Show Stagioni as a linked business.
+
+The brand administrator can:
+- View approved relationship details.
+- Review permitted data.
+- Request additional permissions.
+- Request unlinking.
+- View relationship history.
+
+Never allow the brand administrator to change the business owner.
+
+---
+
+# 09. HAILE RESORT SINGLE ENTERPRISE WORKSPACE
+
+Role: Haile Resort Full Head Office Admin.
+
+This workspace should have a different emphasis from MIDROC.
+
+It is centered on one primary brand and its physical branches.
+
+## 9.1 Navigation
+
+**WORKSPACE**
+- Dashboard.
+
+**BRAND**
+- Haile Resort.
+- Brand Profile.
+
+**LOCATIONS**
+- Branches.
+- Headquarters.
+
+**PEOPLE**
+- Administrators.
+- Invitations.
+
+**OPERATIONS**
+- Services.
+- Documents.
+
+**REPORTING**
+- Reports.
+
+**GOVERNANCE**
+- Activity Log.
+
+**ACCOUNT**
+- Settings.
+- Help.
+
+## 9.2 Dashboard
+
+Heading:
+`Haile Resort`
+
+Subtitle:
+`Manage your locations and operations.`
+
+Metrics:
+- Active branches.
+- Branch capacity remaining.
+- Pending branch invitations.
+- Locations requiring attention.
+
+Show branch performance and a location overview.
+
+Do not overload the page with unrelated metrics.
+
+## 9.3 Branch management
+
+Table columns:
+- Branch.
+- Location.
+- Headquarters status.
+- Branch manager.
+- Operational status.
+- Last updated.
+- Three-dot actions.
+
+Create branch workflow:
+
+Step 1:
+Branch name.
+
+Step 2:
+Location and address.
+
+Step 3:
+Contact details.
+
+Step 4:
+Assign branch manager.
+
+Step 5:
+Headquarters designation.
+
+Options:
+- Set as headquarters.
+- Standard branch.
+
+Step 6:
+Operational configuration.
+
+Step 7:
+Review and create.
+
+Validation:
+- Cannot exceed maximum branch capacity.
+- Only one active headquarters.
+- Duplicate branch detection.
+- Required address and contact validation.
+- Branch manager must have a valid assignment.
+- Inactive branches do not silently become headquarters.
+
+Changing headquarters must use a dedicated confirmation modal.
+
+Explain that the previous headquarters will become a standard branch.
+
+## 9.4 Branch details
+
+Tabs:
+- Overview.
+- Profile.
+- Staff.
+- Services.
+- Activity.
+
+Branch-level users must only see their assigned location.
+
+Enterprise Head Office can see authorized consolidated branch information.
+
+---
+
+# 10. STAGIONI RESTAURANT LISTING MANAGER
+
+Role: Stagioni Restaurant Brand Manager.
+
+This is an operational workspace, not an enterprise administration workspace.
+
+## 10.1 Navigation
+
+**RESTAURANT**
+- Dashboard.
+- Restaurant Profile.
+- Menu Management.
+- Reservations.
+- Operating Hours.
+
+**MANAGEMENT**
+- Staff.
+- Availability.
+
+**INSIGHTS**
+- Performance.
+
+**ACCOUNT**
+- Activity Log.
+- Settings.
+- Help.
+
+Do not show enterprise administration, Sheraton brand administration, or MIDROC data.
+
+## 10.2 Dashboard
+
+Heading:
+`Stagioni`
+
+Subtitle:
+`Your restaurant, at a glance.`
+
+Only show useful operational metrics:
+- Today's reservations.
+- Upcoming reservations.
+- Active menu items.
+- Items unavailable.
+- Pending operational tasks.
+
+Include:
+- Today's reservation schedule.
+- Menu status.
+- Recent activity.
+- Operating status.
+
+## 10.3 Menu management
+
+The manager must be able to create, edit, archive, and delete menus where authorized.
+
+Menu structure:
+
+```text
+Stagioni
+│
+└── Menus
+    ├── Main Menu
+    │   ├── Starters
+    │   ├── Main Courses
+    │   ├── Desserts
+    │   └── Drinks
+    │
+    ├── Lunch Menu
+    │
+    └── Seasonal Menu
+```
+
+Menu creation:
+
+- Menu name.
+- Description.
+- Menu type.
+- Availability schedule.
+- Start date.
+- End date, if applicable.
+- Categories.
+- Items.
+
+Menu items:
+- Name.
+- Description.
+- Price.
+- Currency.
+- Image.
+- Category.
+- Availability.
+- Dietary information.
+- Preparation notes.
+
+Actions:
+- Create menu.
+- Edit menu.
+- Duplicate menu.
+- Publish menu.
+- Unpublish menu.
+- Archive menu.
+- Delete menu.
+
+Deleting a menu must require confirmation and explain the effect on published content.
+
+Menu items should support drag-and-drop reordering, keyboard-accessible alternative controls, and bulk editing where appropriate.
+
+## 10.4 Reservations
+
+Provide:
+- Reservation calendar.
+- Upcoming reservations.
+- Reservation details.
+- Guest information.
+- Party size.
+- Date and time.
+- Table assignment.
+- Reservation status.
+- Special requests.
+
+Statuses:
+- Pending.
+- Confirmed.
+- Seated.
+- Completed.
+- Cancelled.
+- No-show.
+
+Support:
+- Create reservation.
+- Edit reservation.
+- Confirm.
+- Cancel.
+- Reassign table.
+
+Use confirmation dialogs for consequential changes.
+
+Do not assume all restaurant categories support reservations. Modules must be configurable.
+
+---
+
+# 11. CATEGORY-SPECIFIC BUSINESS MODULES
+
+Create a reusable operational module system.
+
+Business categories determine which modules can be enabled.
+
+Subscription entitlements and permissions determine which modules users can access.
+
+Examples:
+
+### Hotels and Resorts
+- Rooms.
+- Room types.
+- Inventory.
+- Availability.
+- Rates.
+- Bookings.
+- Guest management.
+- Check-in and check-out.
+- Hotel services.
+
+### Fine Dining and Restaurants
+- Menus.
+- Categories.
+- Menu items.
+- Reservations.
+- Tables.
+- Availability.
+- Operating hours.
+
+### Spas
+- Treatments.
+- Appointments.
+- Therapists.
+- Service duration.
+- Availability.
+
+### Clubs and Leisure
+- Events.
+- Memberships.
+- Reservations.
+- Capacity.
+- Access management.
+
+### Banks
+- Branch listings.
+- Services.
+- Operating hours.
+- Contact channels.
+- ATM and location directories.
+
+Do not build banking transaction management into the general business listing product unless a separate regulated banking module is explicitly approved.
+
+### Telecoms
+- Service catalog.
+- Packages.
+- Branch locations.
+- Coverage information.
+- Customer support channels.
+
+### Real Estate
+- Property listings.
+- Property types.
+- Availability.
+- Property managers.
+- Viewing appointments.
+
+Each module must have:
+- Permission checks.
+- Empty states.
+- Loading states.
+- Error states.
+- Confirmation modals.
+- Audit events.
+- Responsive layouts.
+
+---
+
+# 12. ADMINISTRATOR MANAGEMENT
+
+Every administrative workspace should have the appropriate level of user management.
+
+Super Admin:
+- Creates platform and enterprise administrators.
+- Assigns enterprise, brand, or listing scopes.
+- Controls invitations.
+- Changes permissions.
+- Suspends accounts.
+- Revokes assignments.
+- Reviews account activity.
+
+Enterprise Head Office:
+- Manages permitted enterprise and brand administrators.
+- Invites users within assigned scope.
+- Reviews invitations.
+- Revokes scoped access.
+
+Brand Admin:
+- Manages authorized Listing Managers.
+- Assigns listings.
+- Reviews listing-level invitations.
+
+Listing Manager:
+- No global user administration.
+- May manage operational staff only if separately permitted.
+
+Administrator table:
+
+- Name.
+- Email.
+- Role.
+- Scope.
+- Account status.
+- Invitation status.
+- Last active.
+- Three-dot menu.
+
+Actions:
+- View profile.
+- Edit assignment.
+- Change permissions.
+- Resend invitation.
+- Regenerate temporary credential.
+- Suspend account.
+- Revoke assignment.
+
+Do not confuse account suspension with revoking one organizational assignment.
+
+An administrator with multiple assignments should lose only the revoked scope, not automatically lose their entire account.
+
+---
+
+# 13. AUDIT LOGS AND ACTIVITY LOGS
+
+Use two separate concepts.
+
+## 13.1 Super Admin: Audit Logs
+
+Global, security-focused, tamper-resistant audit records.
+
+Record:
+- Actor.
+- Role.
+- Timestamp.
+- Action.
+- Resource.
+- Resource ID.
+- Enterprise.
+- Before and after values where appropriate.
+- Result.
+- IP or security metadata where legally appropriate.
+- Request or correlation ID.
+
+Track:
+- Enterprise creation.
+- Enterprise edits.
+- Suspension.
+- Archival.
+- Restoration.
+- Brand creation.
+- Administrator invitations.
+- Role changes.
+- Permission changes.
+- Subscription changes.
+- Data exports.
+- Security events.
+
+Provide:
+- Search.
+- Date filters.
+- Actor filters.
+- Enterprise filters.
+- Action filters.
+- Result filters.
+- Record detail view.
+- Authorized export.
+
+Audit records must not be editable or deletable through normal application interfaces.
+
+## 13.2 Other roles: Activity Logs
+
+Show only activity within the user's authorized scope.
+
+MIDROC Head Office:
+- Enterprise changes.
+- Brand changes.
+- Listing creation.
+- Linking decisions.
+- Administrator changes.
+
+Sheraton Brand Admin:
+- Brand updates.
+- Listing changes.
+- Linking decisions.
+- Manager assignments.
+
+Haile Resort Head Office:
+- Branch creation.
+- Headquarters changes.
+- Staff assignments.
+- Brand changes.
+
+Stagioni Manager:
+- Menu changes.
+- Menu item changes.
+- Reservation updates.
+- Profile updates.
+
+Display:
+- Activity.
+- Actor.
+- Date.
+- Affected resource.
+- Outcome.
+
+Users must not be able to modify activity history.
+
+---
+
+# 14. SUBSCRIPTIONS & BILLING
+
+Super Admin controls platform subscriptions.
+
+Enterprise administrators can view their assigned subscription information but cannot alter platform-level plans unless explicitly authorized.
+
+Include:
+
+- Subscription plans.
+- Billing cycles.
+- Enterprise entitlements.
+- Brand capacity.
+- Branch capacity.
+- Enabled modules.
+- Renewal date.
+- Payment status.
+- Invoices.
+- Usage history.
+
+Enforce two independent limits:
+
+1. Maximum configured enterprise capacity.
+2. Subscription entitlement.
+
+An enterprise must not exceed either.
+
+Provide warning states:
+- Approaching capacity.
+- Capacity reached.
+- Payment due.
+- Subscription expiring.
+- Subscription suspended.
+
+Avoid silently disabling existing business data when capacity is reached.
+
+Block new creations and explain what needs to change.
+
+---
+
+# 15. DOCUMENT MANAGEMENT
+
+Provide an organized document center.
+
+Categories:
+- Enterprise Documents.
+- Legal Documents.
+- Brand Documents.
+- Business Documents.
+- Branch Documents.
+- Subscription Documents.
+
+Features:
+- Upload.
+- Preview.
+- Download.
+- Rename.
+- Categorize.
+- Archive.
+- Search.
+- Filter.
+- Access control.
+- File validation.
+
+Support common formats:
+- PDF.
+- DOCX.
+- XLSX.
+- PNG.
+- JPG.
+
+Security:
+- Validate file signatures.
+- Restrict file size.
+- Scan uploads for malware.
+- Store files privately.
+- Use short-lived authorized download links.
+- Prevent unauthorized file access.
+
+All document actions must be logged.
+
+---
+
+# 16. REPORTING AND REAL-TIME ANALYTICS
+
+Dashboards should display only metrics that require attention or help users make immediate decisions.
+
+Avoid KPI overload.
+
+## Super Admin reports
+- Enterprise distribution.
+- Active and suspended enterprises.
+- Subscription health.
+- Brand and branch utilization.
+- Invitation activation.
+- Linking request status.
+
+## Head Office reports
+- Brand activity.
+- Owned and linked listings.
+- Administrator assignments.
+- Capacity usage.
+- Linking requests.
+
+## Brand Admin reports
+- Listing activity.
+- Listing status.
+- Linked business health.
+- Manager assignments.
+
+## Haile Resort reports
+- Branch distribution.
+- Branch status.
+- Headquarters.
+- Location performance.
+
+## Stagioni reports
+- Reservations.
+- Menu availability.
+- Operational activity.
+- Service performance.
+
+Charts:
+- Line charts for trends.
+- Horizontal bars for comparisons.
+- Donut charts only when composition matters.
+- Tables for precise values.
+
+Include:
+- Date range.
+- Custom date selection.
+- Export CSV.
+- Export XLSX.
+- PDF reports where appropriate.
+- Loading skeletons.
+- Empty states.
+- Export progress.
+- Export completion notifications.
+
+Real-time analytics should use event-driven updates or controlled polling with caching. Do not refresh every component continuously.
+
+Clearly label when data was last updated.
+
+---
+
+# 17. GLOBAL SEARCH AND NAVIGATION SHORTCUTS
+
+Build a command palette accessible with:
+
+- Ctrl + K on Windows.
+- Cmd + K on macOS.
+
+Search:
+- Enterprises.
+- Brands.
+- Listings.
+- Branches.
+- Administrators.
+- Documents.
+- Available navigation destinations.
+
+Only return results the current user is authorized to see.
+
+Additional shortcuts:
+- `/` to focus search where appropriate.
+- Escape to close dialogs.
+- Enter to confirm safe primary actions.
+- Arrow keys for menus and navigation.
+- Tab and Shift + Tab for sequential navigation.
+
+Never use shortcuts that trigger destructive actions without confirmation.
+
+---
+
+# 18. INTERACTIVE ROLE-BASED TUTORIAL
+
+Every role gets its own onboarding tutorial.
+
+Use four or five progressive slides.
+
+Include:
+- Progress indicator.
+- Previous.
+- Next.
+- Skip.
+- Finish.
+- Accessible keyboard controls.
+
+### Super Admin tutorial
+
+1. Welcome to platform management.
+2. Create and organize enterprises.
+3. Manage brands and subscriptions.
+4. Assign administrators and permissions.
+5. Monitor audit logs and platform activity.
+
+### MIDROC Head Office tutorial
+
+1. Welcome to MIDROC.
+2. Complete your primary brands.
+3. Manage owned listings.
+4. Review linked business requests.
+5. Manage administrators and reports.
+
+### Sheraton Brand Admin tutorial
+
+1. Welcome to Sheraton.
+2. Manage your brand.
+3. Create owned listings.
+4. Manage linked businesses.
+5. Assign Listing Managers.
+
+### Haile Resort tutorial
+
+1. Welcome to Haile Resort.
+2. Manage your primary brand.
+3. Create branches.
+4. Designate headquarters.
+5. Manage your locations and reports.
+
+### Stagioni tutorial
+
+1. Welcome to Stagioni.
+2. Manage your restaurant profile.
+3. Build your menus.
+4. Manage reservations.
+5. Review restaurant activity.
+
+Tutorial progress should be saved per account.
+
+Users can replay the tutorial from Help.
+
+After the tutorial, provide contextual tips where useful.
+
+Do not repeatedly show onboarding to users who have completed it.
+
+---
+
+# 19. SETTINGS FOR EVERY ROLE
+
+Every role must have its own Settings section.
+
+Settings should include:
+
+**Profile**
+- Full name.
+- Profile photo.
+- Email.
+- Phone.
+- Job title where appropriate.
+
+**Security**
+- Change password.
+- MFA.
+- Active sessions.
+- Sign out of other devices.
+- Recent security events.
+
+**Appearance**
+- Light.
+- Dark.
+- System.
+
+**Notifications**
+- Email notifications.
+- Security alerts.
+- Operational alerts.
+- Assignment notifications.
+
+**Preferences**
+- Language.
+- Time zone.
+- Date format.
+- Number format.
+
+Some settings are platform-controlled and must be read-only for lower roles.
+
+Users must never be able to modify their own role or scope through profile settings.
+
+---
+
+# 20. MODAL AND ACTION SYSTEM
+
+Every record-level action must be accessible through a three-dot contextual menu.
+
+Do not scatter destructive buttons throughout tables.
+
+## 20.1 Standard action menu
+
+Example:
+
+Enterprise:
+- View enterprise.
+- Edit enterprise.
+- Manage administrators.
+- View subscription.
+- Suspend enterprise.
+- Archive enterprise.
+
+Brand:
+- View brand.
+- Edit brand.
+- Assign administrator.
+- Activate brand.
+- Archive brand.
+
+Listing:
+- View listing.
+- Edit listing.
+- Assign manager.
+- Manage modules.
+- Suspend listing.
+- Archive listing.
+
+Administrator:
+- View profile.
+- Edit assignment.
+- Change permissions.
+- Resend invitation.
+- Suspend account.
+- Revoke assignment.
+
+Branch:
+- View branch.
+- Edit branch.
+- Assign manager.
+- Set headquarters.
+- Transfer headquarters.
+- Suspend branch.
+- Archive branch.
+
+Menu:
+- View.
+- Edit.
+- Duplicate.
+- Publish.
+- Unpublish.
+- Archive.
+- Delete.
+
+## 20.2 Modal design rules
+
+Every modal must have:
+
+1. Clear title.
+2. Short explanation.
+3. Relevant record information.
+4. Required fields.
+5. Inline validation.
+6. Clear primary action.
+7. Cancel action.
+8. Loading state.
+9. Success feedback.
+10. Failure feedback.
+
+Never use vague button text such as:
+- Proceed.
+- Okay.
+- Continue without explanation.
+
+Prefer:
+- Suspend enterprise.
+- Approve linking request.
+- Archive branch.
+- Save changes.
+- Send invitation.
+- Transfer headquarters.
+
+## 20.3 Destructive action confirmations
+
+Suspension modal:
+- Explain operational impact.
+- Require a reason.
+- Confirm suspension duration or review policy.
+- Show affected users and records where possible.
+
+Archival modal:
+- Explain read-only status.
+- Show outstanding dependencies.
+- Require a reason.
+- Require typing the enterprise name.
+- Explain restoration availability.
+
+Deletion modal:
+- Explain what is being deleted.
+- Explain whether recovery is possible.
+- Require additional confirmation for permanent deletion.
+
+Do not make archival equivalent to deletion.
+
+---
+
+# 21. COMPLETE UI STATE SYSTEM
+
+Every feature must be designed and implemented with its complete state model.
+
+## Loading
+- Page skeleton.
+- Table skeleton.
+- Card skeleton.
+- Modal submission state.
+- Chart loading state.
+
+## Empty
+- No enterprises.
+- No brands.
+- No listings.
+- No branches.
+- No administrators.
+- No linking requests.
+- No documents.
+- No audit entries.
+- No reservations.
+- No menu items.
+
+Every empty state should include:
+- A relevant Solar icon.
+- A short headline.
+- One helpful sentence.
+- A relevant primary action when permitted.
+
+## Error
+- Network failure.
+- Server error.
+- Validation failure.
+- Unauthorized access.
+- Session expiry.
+- Upload failure.
+- Export failure.
+- Invitation failure.
+- Conflict error.
+
+Provide useful recovery actions.
+
+## Success
+- Enterprise created.
+- Brand activated.
+- Listing created.
+- Branch created.
+- Invitation sent.
+- Linking request approved.
+- Password changed.
+- Report exported.
+
+Use concise notifications.
+
+## Disabled
+Explain why an action is unavailable.
+
+Examples:
+- Brand capacity reached.
+- Insufficient permissions.
+- Enterprise suspended.
+- Subscription restriction.
+- Pending approval.
+
+Do not simply disable controls without explaining the reason.
+
+---
+
+# 22. ACCESSIBILITY REQUIREMENTS
+
+Target WCAG 2.2 AA.
+
+Implement:
+
+- Semantic HTML.
+- Correct heading hierarchy.
+- Accessible form labels.
+- Visible keyboard focus.
+- Keyboard navigation.
+- Screen reader announcements.
+- Appropriate ARIA labels.
+- Accessible dropdowns.
+- Accessible dialogs.
+- Focus trapping in modals.
+- Focus restoration after modal closure.
+- Accessible charts with textual summaries.
+- Non-color status indicators.
+- Sufficient text contrast.
+- Reduced motion support.
+- Clear validation messages.
+- Touch-friendly controls.
+- Descriptive link labels.
+
+Never communicate status using color alone.
+
+For example:
+Active must have both a green indicator and the text Active.
+
+All tables must have accessible headers and sensible reading order.
+
+All charts must have an alternative textual representation.
+
+---
+
+# 23. FRONTEND ENGINEERING
+
+Use React with TypeScript.
+
+Recommended stack:
+
+- React.
+- TypeScript.
+- Vite or an approved React framework.
+- React Router.
+- Tailwind CSS with custom design tokens.
+- shadcn/ui as an accessible primitive foundation, customized to the product identity.
+- TanStack Query for server state.
+- TanStack Table for enterprise data tables.
+- React Hook Form.
+- Zod for validation.
+- Motion for React for controlled animations.
+- Recharts for analytics.
+- Solar Icons.
+
+Organize by features rather than placing the entire application into a single component.
+
+Suggested architecture:
+
+```text
+src/
+├── app/
+│   ├── router/
+│   ├── providers/
+│   └── layouts/
+│
+├── features/
+│   ├── authentication/
+│   ├── dashboard/
+│   ├── enterprises/
+│   ├── industries/
+│   ├── brands/
+│   ├── listings/
+│   ├── branches/
+│   ├── linking/
+│   ├── administrators/
+│   ├── subscriptions/
+│   ├── documents/
+│   ├── reporting/
+│   ├── audit/
+│   └── settings/
+│
+├── components/
+│   ├── navigation/
+│   ├── tables/
+│   ├── dialogs/
+│   ├── forms/
+│   ├── charts/
+│   └── feedback/
+│
+├── permissions/
+├── hooks/
+├── services/
+├── schemas/
+├── types/
+├── utils/
+└── styles/
+```
+
+Create reusable components for:
+- Data tables.
+- Three-dot menus.
+- Dialogs.
+- Confirmation dialogs.
+- Status labels.
+- Search.
+- Filters.
+- Pagination.
+- Forms.
+- Empty states.
+- Skeletons.
+- Notifications.
+- Charts.
+
+Do not build each workspace as a completely independent frontend.
+
+Use a shared component library and role-specific layouts.
+
+---
+
+# 24. BACKEND ENGINEERING
+
+Use Node.js with TypeScript.
+
+Recommended:
+- NestJS or a well-structured Express architecture.
+- PostgreSQL.
+- Prisma ORM or an equivalent migration-managed ORM.
+- Redis for caching, rate limiting, and appropriate background jobs.
+- BullMQ for background tasks.
+- WebSockets or Server-Sent Events for live updates where appropriate.
+- Object storage for private documents and images.
+- Transactional email provider.
+- OpenAPI documentation.
+
+Core database entities:
+
+```text
+users
+enterprises
+enterprise_memberships
+brands
+listings
+listing_relationships
+branches
+role_assignments
+permissions
+roles
+invitations
+temporary_credentials
+subscriptions
+subscription_entitlements
+industries
+business_categories
+linking_requests
+documents
+menus
+menu_categories
+menu_items
+hotel_rooms
+bookings
+notifications
+user_sessions
+audit_logs
+activity_logs
+tutorial_progress
+export_jobs
+```
+
+Use explicit ownership and relationship models.
+
+A linked business must be represented through a relationship, not by changing its ownership or parent enterprise.
+
+## Security
+
+Implement:
+- Secure authentication.
+- Strong password hashing.
+- MFA support.
+- Short-lived access tokens and secure refresh handling.
+- Secure cookies where applicable.
+- CSRF protection.
+- XSS prevention.
+- SQL injection prevention.
+- Input validation.
+- File upload validation.
+- Rate limiting.
+- Brute-force protection.
+- Secure CORS configuration.
+- Server-side authorization.
+- Enterprise data isolation.
+- Resource-level access checks.
+- Dependency scanning.
+- Secure error handling.
+- Security event logging.
+
+Never store permanent or temporary passwords in plaintext.
+
+Never trust enterprise IDs, role IDs, or listing IDs supplied by the client without checking the authenticated user's scope.
+
+All important operations must be transactional where multiple records change together.
+
+---
+
+# 25. FUNCTIONAL DEMO ENVIRONMENT
+
+Create a fully functional demo environment with distinct accounts.
+
+Do not create five accounts that all show the same dashboard.
+
+Every account must have its own permissions, data, navigation, and behavior.
+
+Use fictional demo email domains and clearly identify the environment as Demo.
+
+## Demo 1: Super Admin
+
+Account:
+`superadmin@demo.enterprise.local`
+
+Workspace:
+Entire platform.
+
+Demo data:
+- 4 Holding Groups.
+- 12 Single Enterprises.
+- 25 primary brands.
+- 35 listings.
+- 8 pending invitations.
+- 3 pending linking requests.
+- 2 suspended enterprises.
+
+Capabilities:
+- Create enterprises.
+- Edit enterprises.
+- Initialize brands.
+- Assign administrators.
+- Manage subscription plans.
+- Review audit logs.
+- Suspend and archive demo enterprises.
+
+## Demo 2: MIDROC Head Office Admin
+
+Account:
+`midroc.admin@demo.enterprise.local`
+
+Workspace:
+MIDROC.
+
+Demo data:
+- Sheraton.
+- MOHA.
+- Aqua Spa.
+- Club.
+- Stagioni.
+- One pending invitation.
+- One sample linking request.
+
+Capabilities:
+- Manage Sheraton and MOHA.
+- Create owned listings.
+- Review linking requests.
+- Manage scoped administrators.
+- View MIDROC reports.
+
+Cannot access Haile Resort.
+
+## Demo 3: Sheraton Brand Admin
+
+Account:
+`sheraton.admin@demo.enterprise.local`
+
+Workspace:
+Sheraton.
+
+Demo data:
+- Aqua Spa.
+- Club.
+- Stagioni linked business.
+- Two Listing Managers.
+- Sample operational activity.
+
+Capabilities:
+- Edit Sheraton.
+- Create owned listings.
+- Manage listing managers.
+- Review permitted linking requests.
+- View Sheraton activity.
+
+Cannot access MOHA administration or Haile Resort.
+
+## Demo 4: Haile Resort Full Head Office Admin
+
+Account:
+`haile.admin@demo.enterprise.local`
+
+Workspace:
+Haile Resort.
+
+Demo data:
+- Haile Resort primary brand.
+- Hawassa headquarters.
+- Addis branch.
+- Ziway branch.
+- Arba Minch branch.
+- Five sample administrators.
+- Branch performance data.
+
+Capabilities:
+- Create and edit branches.
+- Transfer headquarters.
+- Assign branch administrators.
+- View branch analytics.
+- Manage enterprise information.
+
+Cannot access MIDROC.
+
+## Demo 5: Stagioni Restaurant Manager
+
+Account:
+`stagioni.manager@demo.enterprise.local`
+
+Workspace:
+Stagioni Restaurant.
+
+Demo data:
+- Main Menu.
+- Lunch Menu.
+- 5 menu categories.
+- 24 menu items.
+- Sample reservations.
+- Operating hours.
+- Sample restaurant analytics.
+
+Capabilities:
+- Create and edit menus.
+- Manage menu items.
+- Update availability.
+- Manage reservations.
+- Edit restaurant profile.
+- View activity logs.
+
+Cannot access Sheraton or MIDROC administration.
+
+Use a visible role-switching demo launcher available only in the demo environment.
+
+When switching roles:
+1. Change the authenticated demo identity.
+2. Change navigation.
+3. Change data scope.
+4. Change dashboard.
+5. Change available actions.
+6. Re-evaluate permissions.
+7. Clear stale role-specific cached data.
+8. Redirect to the new role's appropriate landing page.
+
+Do not simulate role switching by merely changing a dropdown label.
+
+Demo mutations must persist during the demo session and provide meaningful feedback.
+
+Reset demo data through an explicit demo reset control.
+
+Use fictional records. Never use actual personal data.
+
+---
+
+# 26. NOTIFICATIONS CENTER
+
+Build a centralized notification experience.
+
+Categories:
+- System.
+- Security.
+- Invitations.
+- Approvals.
+- Subscriptions.
+- Operations.
+
+Examples:
+
+Super Admin:
+- New administrator invitation activated.
+- Enterprise nearing capacity.
+- Subscription payment failed.
+- Linking request requires review.
+
+MIDROC:
+- New brand administrator accepted invitation.
+- Stagioni requested linking.
+- Brand setup incomplete.
+
+Sheraton:
+- New owned listing created.
+- Linking request updated.
+- Listing manager invitation accepted.
+
+Haile Resort:
+- New branch created.
+- Headquarters designation changed.
+- Branch administrator accepted invitation.
+
+Stagioni:
+- New reservation.
+- Reservation cancelled.
+- Menu item availability changed.
+
+Support:
+- Read/unread.
+- Mark all as read.
+- Filter.
+- Notification preferences.
+- Deep links to authorized records.
+
+---
+
+# 27. ROUTING AND WORKSPACE ACCESS
+
+Use role-aware route guards.
+
+Example routes:
+
+```text
+/platform/dashboard
+
+/platform/enterprises
+/platform/enterprises/holding-groups
+/platform/enterprises/single-enterprises
+/platform/enterprises/:enterpriseId
+
+/platform/industries
+/platform/administrators
+/platform/subscriptions
+/platform/documents
+/platform/audit-logs
+
+/enterprise/:enterpriseId/dashboard
+/enterprise/:enterpriseId/brands
+/enterprise/:enterpriseId/administrators
+/enterprise/:enterpriseId/documents
+/enterprise/:enterpriseId/activity
+
+/brand/:brandId/dashboard
+/brand/:brandId/listings
+/brand/:brandId/linked-businesses
+/brand/:brandId/administrators
+
+/listing/:listingId/dashboard
+/listing/:listingId/menu
+/listing/:listingId/reservations
+/listing/:listingId/settings
+
+/account/profile
+/account/security
+/account/appearance
+/account/notifications
+/account/help
+```
+
+Routes must enforce permissions on the server as well as the frontend.
+
+If a user opens a URL outside their scope:
+- Do not expose record information.
+- Return an appropriate unauthorized or not-found response.
+- Log relevant security events.
+- Provide a safe navigation path.
+
+---
+
+# 28. PERFORMANCE AND RESPONSIVENESS
+
+The application should feel fast even with large enterprise datasets.
+
+Implement:
+- Server-side pagination.
+- Server-side filtering.
+- Debounced search.
+- Query caching.
+- Optimistic updates only where safe.
+- Lazy-loaded modules.
+- Code splitting.
+- Image optimization.
+- Efficient chart rendering.
+- Background exports.
+- Controlled live updates.
+
+Avoid:
+- Rendering thousands of table rows at once.
+- Re-fetching every page on every navigation.
+- Large animations.
+- Unnecessary global state updates.
+- Duplicate API requests.
+- Full-page reloads for ordinary interactions.
+
+Responsive breakpoints:
+- Mobile: below 640px.
+- Tablet: 640–1023px.
+- Desktop: 1024px and above.
+- Wide desktop: 1440px and above.
+
+Test actual mobile and tablet layouts, not just scaled-down desktop screens.
+
+---
+
+# 29. TESTING AND QUALITY ASSURANCE
+
+The application is not complete when the pages render.
+
+Every workflow must be tested.
+
+## Functional testing
+- Enterprise creation.
+- Enterprise editing.
+- Brand creation.
+- Brand activation.
+- Listing creation.
+- Linking request.
+- Linking approval.
+- Linking rejection.
+- Branch creation.
+- Headquarters transfer.
+- Administrator invitation.
+- Temporary credential activation.
+- Permanent password setup.
+- Password reset.
+- Role assignment.
+- Permission changes.
+- Suspension.
+- Archival.
+- Restoration.
+- Document upload.
+- Report export.
+- Menu management.
+- Reservation management.
+
+## Permission testing
+
+Explicitly verify:
+
+- Sheraton cannot access MOHA private records.
+- Stagioni cannot access Sheraton administrative information.
+- Haile Resort cannot access MIDROC.
+- Head Office Admin cannot access platform controls.
+- Brand Admin cannot exceed enterprise scope.
+- Listing Manager cannot modify enterprise relationships.
+- Revoked administrators immediately lose the revoked scope.
+- Suspended accounts cannot continue using revoked sessions.
+
+Test direct API calls, not only UI visibility.
+
+## Accessibility testing
+- Keyboard navigation.
+- Screen reader labels.
+- Contrast.
+- Modal focus management.
+- Mobile touch targets.
+- Reduced motion.
+- Form error announcements.
+
+## Visual testing
+- Light theme.
+- Dark theme.
+- Desktop.
+- Tablet.
+- Mobile.
+- Long enterprise names.
+- Large datasets.
+- Empty tables.
+- Error states.
+- Slow connections.
+
+Include automated unit tests, integration tests, and end-to-end tests.
+
+---
+
+# 30. FINAL ACCEPTANCE CRITERIA
+
+The finished application must satisfy all of the following:
+
+1. Super Admin can create Holding Groups and Single Enterprises.
+2. Super Admin can initialize draft primary brands.
+3. MIDROC can have Sheraton and MOHA.
+4. Haile Resort can operate as a Single Enterprise with its own primary brand.
+5. MIDROC Head Office has its own workspace.
+6. Sheraton Brand Admin has a separate workspace.
+7. Haile Resort has a full Head Office workspace.
+8. Stagioni has an independent Listing Manager workspace.
+9. Sheraton can create owned listings.
+10. Stagioni can request a business link with Sheraton.
+11. Sheraton can approve or decline the request.
+12. Linking does not transfer business ownership.
+13. Haile Resort can create and manage branches.
+14. Headquarters designation works correctly.
+15. Maximum capacity is enforced.
+16. Role switching changes the entire experience.
+17. Users cannot access unauthorized enterprise data.
+18. Super Admin has global audit logs.
+19. Other roles have scoped activity logs.
+20. Every role has profile and security settings.
+21. Temporary credential onboarding works securely.
+22. Password resets and security emails work.
+23. Every record-level action is accessible through a three-dot menu.
+24. Every consequential action has an appropriate modal.
+25. Dashboards show useful, current analytics.
+26. Reports can be exported.
+27. Industry categories have dedicated filtered enterprise tables.
+28. Tutorials are role-specific and progressive.
+29. Light and dark modes work.
+30. All pages are responsive and accessible.
+31. Loading, empty, error, success, and disabled states are implemented.
+32. All demo accounts have isolated permissions and meaningful functionality.
+33. The backend enforces every permission independently of the UI.
+34. The application has no dead buttons, fake workflows, or placeholder actions presented as completed features.
+
+## FINAL CREATIVE DIRECTION
+
+The result should feel like a thoughtfully engineered enterprise product, not a collection of generic dashboard templates.
+
+Prioritize:
+- Exceptional information architecture.
+- Strong visual hierarchy.
+- Distinct role experiences.
+- Clear enterprise relationships.
+- Precise permission boundaries.
+- Beautiful, restrained typography.
+- Excellent tables and data presentation.
+- Fast, responsive interactions.
+- Consistent modal behavior.
+- Accessible components.
+- Real functional workflows.
+
+Use the modern sans-serif for the interface and the curvy editorial serif for headings throughout.
+
+Keep the interface clean, but give it character through typography, proportion, contrast, carefully selected accent colors, and sophisticated interaction details.
+
+Every screen must have a purpose. Every action must have a consequence. Every permission must be enforced. Every user must understand where they are, what they can manage, and what they cannot access.
+
+**Build the entire connected product, not just its visual shell.**
