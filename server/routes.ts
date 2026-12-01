@@ -129,7 +129,7 @@ function getLandingRouteForUser(userId: string, preferredAssignmentId?: string |
 
 function mapEnterpriseRow(e: any) {
   const brandsCount = (
-    db.prepare(`SELECT COUNT(*) as c FROM brands WHERE enterprise_id = ? AND status != 'archived'`).get(e.id) as any
+    db.prepare(`SELECT COUNT(*) as c FROM brands WHERE enterprise_id = ? AND branch_id IS NULL AND status != 'archived'`).get(e.id) as any
   ).c;
   const branchesCount = (
     db.prepare(`SELECT COUNT(*) as c FROM branches WHERE enterprise_id = ? AND status != 'archived'`).get(e.id) as any
@@ -227,12 +227,17 @@ function mapBrandRow(b: any) {
   const latestDesign = db
     .prepare(`SELECT status, version FROM brand_designs WHERE brand_id = ? ORDER BY version DESC, updated_at DESC LIMIT 1`)
     .get(b.id) as any;
+  const branchRow = b.branch_id
+    ? (db.prepare('SELECT name FROM branches WHERE id = ?').get(b.branch_id) as any)
+    : null;
 
   return {
     id: b.id,
     enterpriseId: b.enterprise_id,
     enterpriseName: ent?.display_name || '',
     enterpriseType: ent?.type || 'holding_group',
+    branchId: b.branch_id || null,
+    branchName: branchRow?.name || null,
     name: b.name,
     category: b.category,
     industryId: b.industry_id,
@@ -294,6 +299,9 @@ function mapListingRow(l: any) {
 function mapBranchRow(b: any) {
   const brand = db.prepare('SELECT name FROM brands WHERE id = ?').get(b.brand_id) as any;
   const mgr = b.manager_id ? (db.prepare('SELECT full_name FROM users WHERE id = ?').get(b.manager_id) as any) : null;
+  const facilityBrandsCount = (
+    db.prepare(`SELECT COUNT(*) as c FROM brands WHERE branch_id = ? AND status != 'archived'`).get(b.id) as any
+  ).c;
   return {
     id: b.id,
     brandId: b.brand_id,
@@ -309,6 +317,8 @@ function mapBranchRow(b: any) {
     contactEmail: b.contact_email,
     contactPhone: b.contact_phone,
     isHeadquarters: Boolean(b.is_headquarters),
+    allowBrandCreation: Boolean(b.allow_brand_creation),
+    facilityBrandsCount,
     managerId: b.manager_id,
     managerName: mgr?.full_name || null,
     status: b.status,
@@ -1357,7 +1367,7 @@ apiRouter.get('/enterprises/:enterpriseId', requireAuth, (req, res) => {
   }
 
   const enterprise = mapEnterpriseRow(row);
-  const brands = (db.prepare(`SELECT * FROM brands WHERE enterprise_id = ? AND status != 'archived' ORDER BY created_at ASC`).all(enterpriseId) as any[]).map(mapBrandRow);
+  const brands = (db.prepare(`SELECT * FROM brands WHERE enterprise_id = ? AND status != 'archived' ORDER BY CASE WHEN branch_id IS NULL THEN 0 ELSE 1 END ASC, created_at ASC`).all(enterpriseId) as any[]).map(mapBrandRow);
   const branches = (db.prepare(`SELECT * FROM branches WHERE enterprise_id = ? AND status != 'archived' ORDER BY is_headquarters DESC, name ASC`).all(enterpriseId) as any[]).map(mapBranchRow);
   const listings = (
     db
@@ -2351,18 +2361,36 @@ apiRouter.get('/listings/:listingId', requireAuth, (req, res) => {
       updatedAt: r.updated_at,
     }));
 
-  const operatingHours = db
-    .prepare(`SELECT * FROM operating_hours WHERE listing_id = ?`)
-    .all(listingId)
-    .map((h: any) => ({
-      id: h.id,
-      listingId: h.listing_id,
-      dayOfWeek: h.day_of_week,
-      isOpen: Boolean(h.is_open),
-      openTime: h.open_time,
-      closeTime: h.close_time,
-      serviceNotes: h.service_notes,
-    }));
+  let rawHours = db.prepare(`SELECT * FROM operating_hours WHERE listing_id = ?`).all(listingId) as any[];
+  if (rawHours.length === 0) {
+    const defaultDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const insertHour = db.prepare(
+      `INSERT INTO operating_hours (id, listing_id, day_of_week, is_open, open_time, close_time, service_notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    );
+    defaultDays.forEach((day, idx) => {
+      insertHour.run(
+        `hr-${listingId}-${idx + 1}-${crypto.randomBytes(2).toString('hex')}`,
+        listingId,
+        day,
+        1,
+        '09:00',
+        '22:00',
+        day === 'Saturday' || day === 'Sunday' ? 'Weekend service' : 'Standard service'
+      );
+    });
+    rawHours = db.prepare(`SELECT * FROM operating_hours WHERE listing_id = ?`).all(listingId) as any[];
+  }
+
+  const operatingHours = rawHours.map((h: any) => ({
+    id: h.id,
+    listingId: h.listing_id,
+    dayOfWeek: h.day_of_week,
+    isOpen: Boolean(h.is_open),
+    openTime: h.open_time,
+    closeTime: h.close_time,
+    serviceNotes: h.service_notes,
+  }));
 
   const activities = db
     .prepare(`SELECT * FROM activity_logs WHERE listing_id = ? ORDER BY created_at DESC LIMIT 25`)
@@ -2390,7 +2418,7 @@ apiRouter.get('/listings/:listingId', requireAuth, (req, res) => {
     reservations,
     operatingHours,
     activities,
-    canEdit: canMutateListing(req.auth!, listingId),
+    canEdit: canMutateListing(req.auth!, listingId) && hasPermission(req.auth!, 'listing.update'),
   });
 });
 
@@ -2883,6 +2911,7 @@ apiRouter.post('/enterprises/:enterpriseId/branches', requireAuth, requirePermis
       contactPhone: z.string().min(4),
       managerId: z.string().nullable().optional(),
       isHeadquarters: z.boolean().default(false),
+      allowBrandCreation: z.boolean().optional().default(false),
       roomCount: z.number().int().min(1).max(2000).default(80),
       enabledServices: z.array(z.string()).default(['Rooms & Suites', 'Dining']),
     })
@@ -2914,9 +2943,9 @@ apiRouter.post('/enterprises/:enterpriseId/branches', requireAuth, requirePermis
     db.prepare(
       `INSERT INTO branches (
         id, brand_id, enterprise_id, name, city, country, address, relative_location, latitude, longitude,
-        contact_email, contact_phone, is_headquarters, manager_id, status,
+        contact_email, contact_phone, is_headquarters, allow_brand_creation, manager_id, status,
         room_count, occupancy_rate, monthly_revenue, enabled_services_json, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, 76, 210000, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, 76, 210000, ?, ?, ?)`
     ).run(
       branchId,
       brand.id,
@@ -2931,6 +2960,7 @@ apiRouter.post('/enterprises/:enterpriseId/branches', requireAuth, requirePermis
       d.contactEmail,
       d.contactPhone,
       d.isHeadquarters ? 1 : 0,
+      d.allowBrandCreation ? 1 : 0,
       d.managerId ?? null,
       d.roomCount,
       JSON.stringify(d.enabledServices),
@@ -2990,6 +3020,7 @@ apiRouter.patch('/branches/:branchId', requireAuth, requirePermission('branch.up
       contactPhone: z.string().min(4).optional(),
       managerId: z.string().nullable().optional(),
       status: z.enum(['active', 'inactive', 'suspended', 'archived']).optional(),
+      allowBrandCreation: z.boolean().optional(),
       roomCount: z.number().int().min(1).optional(),
       enabledServices: z.array(z.string()).optional(),
     })
@@ -2999,6 +3030,19 @@ apiRouter.patch('/branches/:branchId', requireAuth, requirePermission('branch.up
     return;
   }
   const d = parsed.data;
+  // Only Head Office Admin or Super Admin can change whether a branch may add brands inside its facility
+  const canToggleFacilityBrands =
+    req.auth!.isSuperAdmin ||
+    req.auth!.user.assignments.some(
+      (a) =>
+        a.role === 'enterprise_head_office_admin' &&
+        a.status === 'active' &&
+        a.enterpriseId === existing.enterprise_id
+    );
+  if (d.allowBrandCreation !== undefined && !canToggleFacilityBrands) {
+    res.status(403).json({ error: 'Only Headquarters or Super Admin can change branch facility brand permissions.' });
+    return;
+  }
   if (existing.is_headquarters && d.status && d.status !== 'active') {
     res.status(409).json({
       error: 'Cannot suspend or archive the active Headquarters branch. Transfer Headquarters designation to another active branch first.',
@@ -3009,7 +3053,7 @@ apiRouter.patch('/branches/:branchId', requireAuth, requirePermission('branch.up
   db.prepare(
     `UPDATE branches SET
       name = ?, city = ?, country = ?, address = ?, relative_location = ?, latitude = ?, longitude = ?, contact_email = ?, contact_phone = ?,
-      manager_id = ?, status = ?, room_count = ?, enabled_services_json = ?, updated_at = ?
+      manager_id = ?, allow_brand_creation = ?, status = ?, room_count = ?, enabled_services_json = ?, updated_at = ?
      WHERE id = ?`
   ).run(
     d.name ?? existing.name,
@@ -3022,6 +3066,7 @@ apiRouter.patch('/branches/:branchId', requireAuth, requirePermission('branch.up
     d.contactEmail ?? existing.contact_email,
     d.contactPhone ?? existing.contact_phone,
     d.managerId !== undefined ? d.managerId : existing.manager_id,
+    d.allowBrandCreation !== undefined ? (d.allowBrandCreation ? 1 : 0) : existing.allow_brand_creation ?? 0,
     d.status ?? existing.status,
     d.roomCount ?? existing.room_count,
     d.enabledServices ? JSON.stringify(d.enabledServices) : existing.enabled_services_json,
@@ -3924,6 +3969,85 @@ apiRouter.patch('/operating-hours/:hourId', requireAuth, requirePermission('list
     affectedResource: existing.day_of_week,
   });
   res.json({ success: true });
+});
+
+/** Bulk update weekly operating hours for a listing when the caller's role has mutation access. */
+apiRouter.put('/listings/:listingId/operating-hours', requireAuth, requirePermission('listing.update'), (req, res) => {
+  const { listingId } = req.params;
+  if (!canMutateListing(req.auth!, listingId)) {
+    res.status(403).json({ error: 'Access denied. Only an authorized venue manager or parent owner can update hours.' });
+    return;
+  }
+  const parsed = z
+    .object({
+      hours: z
+        .array(
+          z.object({
+            id: z.string().optional(),
+            dayOfWeek: z.string().min(2),
+            isOpen: z.boolean(),
+            openTime: z.string().min(1),
+            closeTime: z.string().min(1),
+            serviceNotes: z.string().optional().default(''),
+          })
+        )
+        .min(1),
+    })
+    .safeParse(req.body);
+
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid weekly operating hours schedule.' });
+    return;
+  }
+
+  db.transaction(() => {
+    const updateStmt = db.prepare(
+      'UPDATE operating_hours SET is_open = ?, open_time = ?, close_time = ?, service_notes = ? WHERE id = ? AND listing_id = ?'
+    );
+    const insertStmt = db.prepare(
+      `INSERT INTO operating_hours (id, listing_id, day_of_week, is_open, open_time, close_time, service_notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    );
+    for (const h of parsed.data.hours) {
+      if (h.id) {
+        updateStmt.run(h.isOpen ? 1 : 0, h.openTime, h.closeTime, h.serviceNotes || '', h.id, listingId);
+      } else {
+        insertStmt.run(
+          `hr-${listingId}-${crypto.randomBytes(3).toString('hex')}`,
+          listingId,
+          h.dayOfWeek,
+          h.isOpen ? 1 : 0,
+          h.openTime,
+          h.closeTime,
+          h.serviceNotes || ''
+        );
+      }
+    }
+  })();
+
+  recordActivityLog({
+    scopeType: 'listing',
+    scopeId: listingId,
+    listingId,
+    actorName: req.auth!.user.fullName,
+    activity: 'Updated weekly operating hours schedule',
+    affectedResource: 'Operating Hours',
+  });
+
+  const updated = db
+    .prepare(`SELECT * FROM operating_hours WHERE listing_id = ?`)
+    .all(listingId)
+    .map((h: any) => ({
+      id: h.id,
+      listingId: h.listing_id,
+      dayOfWeek: h.day_of_week,
+      isOpen: Boolean(h.is_open),
+      openTime: h.open_time,
+      closeTime: h.close_time,
+      serviceNotes: h.service_notes,
+    }));
+
+  res.json({ operatingHours: updated });
 });
 
 // ============================================================

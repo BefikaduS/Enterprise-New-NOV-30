@@ -1152,15 +1152,23 @@ export const CreatePublicListingPage: React.FC<{ brandId: string; editMode?: boo
 
 /** Dedicated full-page public listing showcase for a brand. */
 export const BrandPublicListingPage: React.FC<{ brandId: string }> = ({ brandId }) => {
-  const { navigate, hasPerm, dataVersion } = useApp();
+  const { navigate, hasPerm, dataVersion, pushToast, bumpDataVersion } = useApp();
   const [data, setData] = useState<PublicListingPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [editingHours, setEditingHours] = useState(false);
+  const [draftHours, setDraftHours] = useState<PublicListingHour[]>([]);
+  const [savingHours, setSavingHours] = useState(false);
 
   useEffect(() => {
     setLoading(true);
     apiRequest<PublicListingPayload>(`/brands/${brandId}/public-listing`)
-      .then((res) => setData(res))
+      .then((res) => {
+        setData(res);
+        setDraftHours(
+          res.publicListing?.openingHours?.length ? res.publicListing.openingHours : DEFAULT_HOURS
+        );
+      })
       .catch((err) => setError(err?.message || 'Unable to load public listing.'))
       .finally(() => setLoading(false));
   }, [brandId, dataVersion]);
@@ -1341,24 +1349,140 @@ export const BrandPublicListingPage: React.FC<{ brandId: string }> = ({ brandId 
         </section>
 
         <section className="lg:col-span-6 bg-surface border border-line rounded-2xl p-6 space-y-4">
-          <h2 className="font-editorial text-2xl text-ink">Opening & Closing Hours</h2>
-          <div className="divide-y divide-line text-xs">
-            {publicListing.openingHours.map((h) => (
-              <div key={h.day} className="py-2.5 flex items-center justify-between gap-3">
-                <span className="font-medium text-ink">{h.day}</span>
-                <div className="text-right">
-                  {h.isOpen ? (
-                    <span className="font-mono text-ink">
-                      {h.openTime} – {h.closeTime}
-                    </span>
-                  ) : (
-                    <span className="text-muted">Closed</span>
-                  )}
-                  {h.notes && <div className="text-[11px] text-muted">{h.notes}</div>}
-                </div>
-              </div>
-            ))}
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-editorial text-2xl text-ink">Opening & Closing Hours</h2>
+            {hasPerm('brand.update') && !editingHours && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDraftHours(
+                    publicListing.openingHours.length ? publicListing.openingHours : DEFAULT_HOURS
+                  );
+                  setEditingHours(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line bg-elevated text-xs font-medium text-ink hover:border-accent cursor-pointer"
+              >
+                <SolarIcon name="pen-new-square" size={14} />
+                Edit Hours
+              </button>
+            )}
           </div>
+
+          {editingHours && hasPerm('brand.update') ? (
+            <div className="space-y-3">
+              <div className="space-y-2">
+                {draftHours.map((h, idx) => (
+                  <div
+                    key={h.day}
+                    className="p-2.5 rounded-xl bg-elevated border border-line flex flex-wrap items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span className="font-semibold text-ink w-20">{h.day}</span>
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={h.isOpen}
+                          onChange={(e) =>
+                            setDraftHours((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, isOpen: e.target.checked } : row))
+                            )
+                          }
+                          className="w-3.5 h-3.5 accent-[#D65D38]"
+                        />
+                        <span>{h.isOpen ? 'Open' : 'Closed'}</span>
+                      </label>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="time"
+                        disabled={!h.isOpen}
+                        value={h.openTime}
+                        onChange={(e) =>
+                          setDraftHours((prev) =>
+                            prev.map((row, i) => (i === idx ? { ...row, openTime: e.target.value } : row))
+                          )
+                        }
+                        className="h-8 px-2 rounded-lg bg-surface border border-line font-mono text-xs text-ink disabled:opacity-45"
+                      />
+                      <span className="text-muted">–</span>
+                      <input
+                        type="time"
+                        disabled={!h.isOpen}
+                        value={h.closeTime}
+                        onChange={(e) =>
+                          setDraftHours((prev) =>
+                            prev.map((row, i) => (i === idx ? { ...row, closeTime: e.target.value } : row))
+                          )
+                        }
+                        className="h-8 px-2 rounded-lg bg-surface border border-line font-mono text-xs text-ink disabled:opacity-45"
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      value={h.notes || ''}
+                      onChange={(e) =>
+                        setDraftHours((prev) =>
+                          prev.map((row, i) => (i === idx ? { ...row, notes: e.target.value } : row))
+                        )
+                      }
+                      placeholder="Service note..."
+                      className="w-full sm:w-auto flex-1 h-8 px-2.5 rounded-lg bg-surface border border-line text-xs text-ink"
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-line">
+                <button
+                  type="button"
+                  onClick={() => setEditingHours(false)}
+                  className="px-3 py-1.5 rounded-lg border border-line bg-surface text-xs font-medium text-ink cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={savingHours}
+                  onClick={async () => {
+                    setSavingHours(true);
+                    try {
+                      await apiRequest(`/brands/${brandId}/public-listing/hours`, {
+                        method: 'PATCH',
+                        body: { openingHours: draftHours },
+                      });
+                      setEditingHours(false);
+                      pushToast('success', 'Opening hours updated');
+                      bumpDataVersion();
+                    } catch (err: any) {
+                      pushToast('error', 'Failed to update hours', err?.message);
+                    } finally {
+                      setSavingHours(false);
+                    }
+                  }}
+                  className="px-3.5 py-1.5 rounded-lg bg-accent text-white text-xs font-medium hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
+                >
+                  {savingHours ? 'Saving...' : 'Save Hours'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="divide-y divide-line text-xs">
+              {publicListing.openingHours.map((h) => (
+                <div key={h.day} className="py-2.5 flex items-center justify-between gap-3">
+                  <span className="font-medium text-ink">{h.day}</span>
+                  <div className="text-right">
+                    {h.isOpen ? (
+                      <span className="font-mono text-ink">
+                        {h.openTime} – {h.closeTime}
+                      </span>
+                    ) : (
+                      <span className="text-muted">Closed</span>
+                    )}
+                    {h.notes && <div className="text-[11px] text-muted">{h.notes}</div>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       </div>
 

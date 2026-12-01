@@ -70,6 +70,7 @@ export const CreateBranchPage: React.FC<{ enterpriseId: string }> = ({ enterpris
   const [cPhone, setCPhone] = useState('+251 46 220 9000');
   const [cManagerId, setCManagerId] = useState('');
   const [cIsHq, setCIsHq] = useState(false);
+  const [cAllowBrandCreation, setCAllowBrandCreation] = useState(false);
   const [cRooms, setCRooms] = useState(90);
   const [cServices, setCServices] = useState<string[]>(['Rooms & Suites', 'Lakefront Dining', 'Conference Halls']);
   const [cError, setCError] = useState<string | null>(null);
@@ -142,6 +143,7 @@ export const CreateBranchPage: React.FC<{ enterpriseId: string }> = ({ enterpris
           contactPhone: cPhone.trim(),
           managerId: cManagerId || null,
           isHeadquarters: cIsHq,
+          allowBrandCreation: cAllowBrandCreation,
           roomCount: cRooms,
           enabledServices: cServices.length > 0 ? cServices : ['Rooms & Suites'],
         },
@@ -366,6 +368,34 @@ export const CreateBranchPage: React.FC<{ enterpriseId: string }> = ({ enterpris
               />
             </div>
             <div>
+              <label className="block text-xs font-medium text-ink mb-2">Branch Facility Brands Switch</label>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={cAllowBrandCreation}
+                onClick={() => setCAllowBrandCreation((v) => !v)}
+                className={`w-full p-4 rounded-xl border text-left flex items-center justify-between gap-4 cursor-pointer transition-colors ${
+                  cAllowBrandCreation ? 'border-accent bg-accent/10' : 'border-line bg-elevated'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-ink">
+                    Allow Branch Manager to Add Brands Inside Facility
+                  </div>
+                  <p className="text-xs text-muted mt-1 leading-relaxed">
+                    When turned ON, the branch manager can create and manage independent or sub-brands inside this branch location. When OFF, brand creation is restricted to Headquarters.
+                  </p>
+                </div>
+                <span
+                  className={`w-12 h-7 rounded-full p-1 transition-colors shrink-0 flex items-center ${
+                    cAllowBrandCreation ? 'bg-accent justify-end' : 'bg-line justify-start'
+                  }`}
+                >
+                  <span className="w-5 h-5 rounded-full bg-white shadow-xs" />
+                </span>
+              </button>
+            </div>
+            <div>
               <label className="block text-xs font-medium text-ink mb-2">Enabled Hospitality Services</label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {AVAILABLE_RESORT_SERVICES.map((svc) => {
@@ -475,6 +505,12 @@ export const CreateBranchPage: React.FC<{ enterpriseId: string }> = ({ enterpris
                 <div>
                   <span className="text-muted block">Room Inventory</span>
                   <span className="font-semibold text-ink tabular-nums">{cRooms} rooms</span>
+                </div>
+                <div>
+                  <span className="text-muted block">Facility Brand Creation</span>
+                  <span className={`font-semibold ${cAllowBrandCreation ? 'text-success' : 'text-muted'}`}>
+                    {cAllowBrandCreation ? 'Enabled (Branch Manager can add brands)' : 'Disabled (Headquarters only)'}
+                  </span>
                 </div>
                 <div>
                   <span className="text-muted block">Services</span>
@@ -843,7 +879,15 @@ export const HaileResortFeature: React.FC<{
                       onClick={() => navigate(`/enterprise/${enterprise.id}/branches/${b.id}`)}
                       className="hover:bg-elevated/60 cursor-pointer"
                     >
-                      <td className="py-3.5 px-6 font-semibold text-ink">{b.name}</td>
+                      <td className="py-3.5 px-6 font-semibold text-ink">
+                        <div>{b.name}</div>
+                        {b.allowBrandCreation && (
+                          <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-accent/10 text-accent text-[10px] font-medium">
+                            <SolarIcon name="layers" size={11} />
+                            Facility brands enabled{b.facilityBrandsCount ? ` (${b.facilityBrandsCount})` : ''}
+                          </span>
+                        )}
+                      </td>
                       <td className="py-3.5 px-4 text-xs text-ink">{b.city}, {b.country}</td>
                       <td className="py-3.5 px-4 text-xs">
                         {b.isHeadquarters ? (
@@ -1275,13 +1319,26 @@ export const BranchDetailPage: React.FC<{ enterpriseId: string; branchId: string
   enterpriseId,
   branchId,
 }) => {
-  const { user, navigate, dataVersion, pushToast, bumpDataVersion, switchActiveAssignment } = useApp();
+  const { user, navigate, dataVersion, pushToast, bumpDataVersion, switchActiveAssignment, refreshUser } = useApp();
   const [data, setData] = useState<HailePayload | null>(null);
+  const [branchBrands, setBranchBrands] = useState<Brand[]>([]);
+  const [allowBrandCreation, setAllowBrandCreation] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<'overview' | 'profile' | 'staff' | 'services' | 'activity'>('overview');
+  const [tab, setTab] = useState<'overview' | 'profile' | 'brands' | 'staff' | 'services' | 'activity'>('overview');
   const [assignTarget, setAssignTarget] = useState<AssignTarget | null>(null);
   const [saving, setSaving] = useState(false);
+  const [togglingBrandSwitch, setTogglingBrandSwitch] = useState(false);
+
+  // Add Facility Brand modal state
+  const [addBrandOpen, setAddBrandOpen] = useState(false);
+  const [fbName, setFbName] = useState('');
+  const [fbCategory, setFbCategory] = useState('Spa & Wellness');
+  const [fbDescription, setFbDescription] = useState('');
+  const [fbEmail, setFbEmail] = useState('');
+  const [fbPhone, setFbPhone] = useState('');
+  const [fbWebsite, setFbWebsite] = useState('');
+  const [creatingBrand, setCreatingBrand] = useState(false);
 
   // Editable profile state
   const [bName, setBName] = useState('');
@@ -1300,10 +1357,18 @@ export const BranchDetailPage: React.FC<{ enterpriseId: string; branchId: string
     setLoading(true);
     setError(null);
     try {
-      const res = await apiRequest<HailePayload>(`/enterprises/${enterpriseId}`);
+      const [res, bbRes] = await Promise.all([
+        apiRequest<HailePayload>(`/enterprises/${enterpriseId}`),
+        apiRequest<{ allowBrandCreation: boolean; brands: Brand[] }>(`/branches/${branchId}/brands`).catch(() => ({
+          allowBrandCreation: false,
+          brands: [],
+        })),
+      ]);
       setData(res);
+      setBranchBrands(bbRes.brands || []);
       const found = res.branches.find((br) => br.id === branchId);
       if (found) {
+        setAllowBrandCreation(Boolean(found.allowBrandCreation ?? bbRes.allowBrandCreation));
         setBName(found.name);
         setBCity(found.city);
         setBCountry(found.country);
@@ -1488,6 +1553,7 @@ export const BranchDetailPage: React.FC<{ enterpriseId: string; branchId: string
             [
               { id: 'overview', label: 'Overview' },
               { id: 'profile', label: 'Profile & Map Location' },
+              { id: 'brands', label: `Facility Brands (${branchBrands.length})` },
               { id: 'staff', label: 'Branch Manager' },
               { id: 'services', label: 'Services & Amenities' },
               { id: 'activity', label: 'Activity' },
@@ -1567,7 +1633,197 @@ export const BranchDetailPage: React.FC<{ enterpriseId: string; branchId: string
                 ))}
               </div>
             </div>
+
+            {/* Headquarters Switch: Allow Branch Manager to Add Facility Brands */}
+            <div className="bg-surface border border-line rounded-2xl p-6 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-editorial text-2xl text-ink">Facility Brand Creation Switch</h2>
+                  <p className="text-xs text-muted mt-0.5">
+                    {user?.assignments.some(
+                      (a) =>
+                        a.role === 'super_admin' ||
+                        (a.role === 'enterprise_head_office_admin' && a.enterpriseId === enterpriseId)
+                    )
+                      ? 'Headquarters control: toggle whether the Branch Manager can create brands inside this branch.'
+                      : 'Controlled by Headquarters administrator.'}
+                  </p>
+                </div>
+                {user?.assignments.some(
+                  (a) =>
+                    a.role === 'super_admin' ||
+                    (a.role === 'enterprise_head_office_admin' && a.enterpriseId === enterpriseId)
+                ) ? (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={allowBrandCreation}
+                    disabled={togglingBrandSwitch}
+                    onClick={async () => {
+                      const next = !allowBrandCreation;
+                      setTogglingBrandSwitch(true);
+                      try {
+                        await apiRequest(`/branches/${branch.id}`, {
+                          method: 'PATCH',
+                          body: { allowBrandCreation: next },
+                        });
+                        setAllowBrandCreation(next);
+                        pushToast(
+                          'success',
+                          next ? 'Facility brands enabled' : 'Facility brands disabled',
+                          next
+                            ? `${branch.name} manager can now add brands inside the facility.`
+                            : `Disabled facility brand creation for ${branch.name}.`
+                        );
+                        bumpDataVersion();
+                      } catch (err: any) {
+                        pushToast('error', 'Unable to update switch', err?.message);
+                      } finally {
+                        setTogglingBrandSwitch(false);
+                      }
+                    }}
+                    className={`w-12 h-7 rounded-full p-1 transition-colors shrink-0 flex items-center cursor-pointer disabled:opacity-50 ${
+                      allowBrandCreation ? 'bg-accent justify-end' : 'bg-line justify-start'
+                    }`}
+                  >
+                    <span className="w-5 h-5 rounded-full bg-white shadow-xs" />
+                  </button>
+                ) : (
+                  <StatusIndicator status={allowBrandCreation ? 'active' : 'inactive'} label={allowBrandCreation ? 'Enabled' : 'Disabled'} />
+                )}
+              </div>
+              {allowBrandCreation && (
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setTab('brands')}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline cursor-pointer"
+                  >
+                    Manage or add brands inside this branch ({branchBrands.length}) →
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
+        </div>
+      )}
+
+      {tab === 'brands' && (
+        <div className="bg-surface border border-line rounded-2xl p-6 space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-line">
+            <div>
+              <h2 className="font-editorial text-2xl text-ink">Brands Inside {branch.name}</h2>
+              <p className="text-xs text-muted mt-0.5">
+                Facility brands operating inside this branch location.
+              </p>
+            </div>
+            {(allowBrandCreation ||
+              user?.assignments.some(
+                (a) =>
+                  a.role === 'super_admin' ||
+                  (a.role === 'enterprise_head_office_admin' && a.enterpriseId === enterpriseId)
+              )) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFbName('');
+                  setFbCategory('Spa & Wellness');
+                  setFbDescription('');
+                  setFbEmail(branch.contactEmail);
+                  setFbPhone(branch.contactPhone);
+                  setFbWebsite('');
+                  setAddBrandOpen(true);
+                }}
+                className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-accent text-white text-xs font-medium hover:bg-accent-hover cursor-pointer"
+              >
+                <SolarIcon name="add-circle" active size={16} />
+                Add Brand Inside Facility
+              </button>
+            )}
+          </div>
+
+          {!allowBrandCreation &&
+            !user?.assignments.some(
+              (a) =>
+                a.role === 'super_admin' ||
+                (a.role === 'enterprise_head_office_admin' && a.enterpriseId === enterpriseId)
+            ) && (
+              <div className="p-4 rounded-xl bg-elevated border border-line flex items-center gap-3 text-xs text-muted">
+                <SolarIcon name="lock-keyhole" size={16} className="shrink-0" />
+                <span>
+                  Adding new brands inside this branch is currently switched OFF by Headquarters. Ask a Head Office Admin to enable the Facility Brand Creation switch on this branch.
+                </span>
+              </div>
+            )}
+
+          {branchBrands.length === 0 ? (
+            <div className="py-10 text-center text-xs text-muted">
+              No brands have been added inside {branch.name} yet.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {branchBrands.map((fb) => (
+                <div
+                  key={fb.id}
+                  className="p-4 rounded-2xl bg-elevated border border-line flex flex-col justify-between gap-3"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-semibold text-ink">{fb.name}</div>
+                        <div className="text-xs text-muted mt-0.5">{fb.category}</div>
+                      </div>
+                      <StatusIndicator status={fb.status} />
+                    </div>
+                    {fb.description && (
+                      <p className="text-xs text-muted mt-2 leading-relaxed">{fb.description}</p>
+                    )}
+                    <div className="text-[11px] text-muted mt-2">
+                      Manager: <span className="text-ink font-medium">{fb.assignedAdminName || 'Unassigned'}</span>
+                    </div>
+                  </div>
+                  <div className="pt-3 border-t border-line flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/brand/${fb.id}/dashboard`)}
+                      className="px-3 py-1.5 rounded-lg bg-accent text-white text-xs font-medium hover:bg-accent-hover cursor-pointer"
+                    >
+                      Open Brand
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate(
+                          fb.hasPublicListing
+                            ? `/brand/${fb.id}/public-listing`
+                            : `/brand/${fb.id}/public-listing/new`
+                        )
+                      }
+                      className="px-3 py-1.5 rounded-lg border border-line bg-surface text-xs font-medium text-ink hover:border-accent cursor-pointer"
+                    >
+                      Public Listing
+                    </button>
+                    {!fb.assignedAdminId && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAssignTarget({
+                            role: 'brand_admin',
+                            scopeType: 'brand',
+                            scopeId: fb.id,
+                            scopeName: fb.name,
+                          })
+                        }
+                        className="px-3 py-1.5 rounded-lg bg-warning/10 text-warning text-xs font-medium hover:bg-warning/20 cursor-pointer"
+                      >
+                        Assign Brand Admin
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -1740,6 +1996,124 @@ export const BranchDetailPage: React.FC<{ enterpriseId: string; branchId: string
         existingAdmins={data.administrators}
         onClose={() => setAssignTarget(null)}
       />
+
+      {/* Add Brand Inside Facility Modal */}
+      <Modal
+        open={addBrandOpen}
+        onClose={() => setAddBrandOpen(false)}
+        title={`Add Brand Inside ${branch.name}`}
+        description="Register a brand operating inside this branch facility."
+        size="md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setAddBrandOpen(false)}
+              className="px-4 py-2 rounded-xl border border-line bg-surface text-xs font-medium text-ink cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="add-facility-brand-form"
+              disabled={creatingBrand}
+              className="px-4 py-2 rounded-xl bg-accent text-white text-xs font-medium hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
+            >
+              {creatingBrand ? 'Creating brand...' : 'Add Facility Brand'}
+            </button>
+          </>
+        }
+      >
+        <form
+          id="add-facility-brand-form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!fbName.trim() || !fbCategory.trim()) return;
+            setCreatingBrand(true);
+            try {
+              await apiRequest(`/branches/${branch.id}/brands`, {
+                method: 'POST',
+                body: {
+                  name: fbName.trim(),
+                  category: fbCategory.trim(),
+                  description: fbDescription.trim(),
+                  contactEmail: fbEmail.trim() || branch.contactEmail,
+                  contactPhone: fbPhone.trim() || branch.contactPhone,
+                  website: fbWebsite.trim(),
+                },
+              });
+              pushToast('success', `${fbName} added inside ${branch.name}`);
+              setAddBrandOpen(false);
+              await refreshUser();
+              bumpDataVersion();
+            } catch (err: any) {
+              pushToast('error', 'Failed to create facility brand', err?.message);
+            } finally {
+              setCreatingBrand(false);
+            }
+          }}
+          className="space-y-4 text-xs"
+        >
+          <div>
+            <label className="block font-medium text-ink mb-1">Brand Name *</label>
+            <input
+              required
+              value={fbName}
+              onChange={(e) => setFbName(e.target.value)}
+              placeholder="e.g. Haile Lakefront Spa & Wellness"
+              className="w-full h-11 px-3 rounded-xl bg-elevated border border-line text-sm text-ink"
+            />
+          </div>
+          <div>
+            <label className="block font-medium text-ink mb-1">Category *</label>
+            <input
+              required
+              value={fbCategory}
+              onChange={(e) => setFbCategory(e.target.value)}
+              placeholder="e.g. Spa & Wellness, Specialty Dining, Conference Pavilion"
+              className="w-full h-11 px-3 rounded-xl bg-elevated border border-line text-sm text-ink"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-medium text-ink mb-1">Contact Email</label>
+              <input
+                type="email"
+                value={fbEmail}
+                onChange={(e) => setFbEmail(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl bg-elevated border border-line text-xs text-ink"
+              />
+            </div>
+            <div>
+              <label className="block font-medium text-ink mb-1">Contact Phone</label>
+              <input
+                value={fbPhone}
+                onChange={(e) => setFbPhone(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl bg-elevated border border-line text-xs text-ink"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block font-medium text-ink mb-1">Website</label>
+            <input
+              value={fbWebsite}
+              onChange={(e) => setFbWebsite(e.target.value)}
+              placeholder="https://..."
+              className="w-full h-10 px-3 rounded-xl bg-elevated border border-line text-xs text-ink"
+            />
+          </div>
+          <div>
+            <label className="block font-medium text-ink mb-1">Description</label>
+            <textarea
+              rows={3}
+              value={fbDescription}
+              onChange={(e) => setFbDescription(e.target.value)}
+              placeholder="Describe this facility brand and its services..."
+              className="w-full p-3 rounded-xl bg-elevated border border-line text-xs text-ink"
+            />
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

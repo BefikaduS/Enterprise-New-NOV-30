@@ -173,6 +173,8 @@ export interface Brand {
   enterpriseId: string;
   enterpriseName: string;
   enterpriseType: EnterpriseType;
+  branchId?: string | null;
+  branchName?: string | null;
   name: string;
   category: string;
   industryId: string;
@@ -264,6 +266,8 @@ export interface Branch {
   contactEmail: string;
   contactPhone: string;
   isHeadquarters: boolean;
+  allowBrandCreation?: boolean;
+  facilityBrandsCount?: number;
   managerId: string | null;
   managerName: string | null;
   status: BranchStatus;

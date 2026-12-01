@@ -535,6 +535,16 @@ export function initSchema(): void {
     db.exec('ALTER TABLE user_sessions ADD COLUMN active_assignment_id TEXT');
   }
 
+  // Ensure branches supports allow_brand_creation switch and brands supports branch_id facility link
+  const branchCols = (db.prepare(`PRAGMA table_info(branches)`).all() as any[]).map((c) => c.name);
+  if (!branchCols.includes('allow_brand_creation')) {
+    db.exec('ALTER TABLE branches ADD COLUMN allow_brand_creation INTEGER NOT NULL DEFAULT 0');
+  }
+  const brandExtraCols = (db.prepare(`PRAGMA table_info(brands)`).all() as any[]).map((c) => c.name);
+  if (!brandExtraCols.includes('branch_id')) {
+    db.exec('ALTER TABLE brands ADD COLUMN branch_id TEXT REFERENCES branches(id) ON DELETE SET NULL');
+  }
+
   db.exec(`
     CREATE TABLE IF NOT EXISTS unassigned_dismissals (
       scope_type TEXT NOT NULL,

@@ -338,12 +338,13 @@ export function canAccessEnterprise(ctx: AuthenticatedContext, enterpriseId: str
 
 export function canAccessBrand(ctx: AuthenticatedContext, brandId: string): boolean {
   if (ctx.isSuperAdmin) return true;
-  const brand = db.prepare('SELECT enterprise_id FROM brands WHERE id = ?').get(brandId) as any;
+  const brand = db.prepare('SELECT enterprise_id, branch_id FROM brands WHERE id = ?').get(brandId) as any;
   if (!brand) return false;
   return ctx.user.assignments.some(
     (a) =>
       (a.scopeType === 'enterprise' && a.enterpriseId === brand.enterprise_id) ||
-      (a.scopeType === 'brand' && a.brandId === brandId)
+      (a.scopeType === 'brand' && a.brandId === brandId) ||
+      (brand.branch_id && a.scopeType === 'branch' && a.branchId === brand.branch_id)
   );
 }
 

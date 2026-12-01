@@ -124,7 +124,10 @@ const WorkspaceRouter: React.FC = () => {
   const canViewBrandUi = (brandId: string) =>
     isSuperAdmin ||
     user.assignments.some(
-      (a) => (a.scopeType === 'brand' && a.brandId === brandId) || a.scopeType === 'enterprise'
+      (a) =>
+        (a.scopeType === 'brand' && a.brandId === brandId) ||
+        a.scopeType === 'enterprise' ||
+        a.scopeType === 'branch'
     );
 
   const canViewListingUi = (listingId: string) =>

@@ -51,10 +51,13 @@ export const StagioniWorkspaceFeature: React.FC<{
   listingId: string;
   section: 'dashboard' | 'profile' | 'menu' | 'reservations' | 'hours' | 'performance';
 }> = ({ listingId, section }) => {
-  const { navigate, dataVersion, pushToast, bumpDataVersion } = useApp();
+  const { navigate, dataVersion, pushToast, bumpDataVersion, hasPerm } = useApp();
   const [data, setData] = useState<ListingPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [draftHours, setDraftHours] = useState<OperatingHour[]>([]);
+  const [savingHours, setSavingHours] = useState(false);
+  const [hoursDirty, setHoursDirty] = useState(false);
 
   // Menu Management state
   const [activeMenuId, setActiveMenuId] = useState<string>('');
@@ -124,6 +127,8 @@ export const StagioniWorkspaceFeature: React.FC<{
       setProfLng(res.listing.longitude ?? 38.7618);
       setProfEmail(res.listing.contactEmail);
       setProfPhone(res.listing.contactPhone);
+      setDraftHours(res.operatingHours || []);
+      setHoursDirty(false);
     } catch (err: any) {
       setError(err.message || 'Unable to load listing workspace.');
     } finally {
@@ -332,6 +337,33 @@ export const StagioniWorkspaceFeature: React.FC<{
     });
     pushToast('success', `${h.dayOfWeek} updated`);
     bumpDataVersion();
+  };
+
+  const handleSaveAllHours = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    setSavingHours(true);
+    try {
+      await apiRequest(`/listings/${listing.id}/operating-hours`, {
+        method: 'PUT',
+        body: {
+          hours: draftHours.map((h) => ({
+            id: h.id,
+            dayOfWeek: h.dayOfWeek,
+            isOpen: h.isOpen,
+            openTime: h.openTime,
+            closeTime: h.closeTime,
+            serviceNotes: h.serviceNotes,
+          })),
+        },
+      });
+      setHoursDirty(false);
+      pushToast('success', 'Operating hours saved', `Weekly schedule updated for ${listing.name}.`);
+      bumpDataVersion();
+    } catch (err: any) {
+      pushToast('error', 'Unable to save operating hours', err?.message);
+    } finally {
+      setSavingHours(false);
+    }
   };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -859,32 +891,192 @@ export const StagioniWorkspaceFeature: React.FC<{
           <PageHeader
             kicker={listing.name}
             title="Operating Hours"
-            subtitle="Configure weekly lunch and dinner service availability."
+            subtitle={
+              canEdit && hasPerm('listing.update')
+                ? 'Edit opening/closing times, open days, and service notes for this operation.'
+                : 'Weekly service availability schedule (read-only for your current role).'
+            }
+            action={
+              canEdit && hasPerm('listing.update') ? (
+                <button
+                  type="button"
+                  disabled={savingHours || !hoursDirty}
+                  onClick={() => handleSaveAllHours()}
+                  className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-accent text-white text-xs font-medium hover:bg-accent-hover disabled:opacity-45 cursor-pointer"
+                >
+                  <SolarIcon name="check-circle" active size={16} />
+                  {savingHours ? 'Saving hours...' : hoursDirty ? 'Save Operating Hours' : 'Hours Saved'}
+                </button>
+              ) : undefined
+            }
           />
-          <div className="bg-surface border border-line rounded-2xl divide-y divide-line">
-            {operatingHours.map((h) => (
-              <div key={h.id} className="p-4 px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="font-semibold text-ink">{h.dayOfWeek}</div>
-                  <div className="text-xs text-muted">{h.serviceNotes}</div>
-                </div>
-                <div className="flex items-center gap-4">
-                  <span className="font-mono text-xs text-ink tabular-nums">
-                    {h.isOpen ? `${h.openTime} – ${h.closeTime}` : 'Closed'}
-                  </span>
-                  {canEdit && (
+
+          {canEdit && hasPerm('listing.update') ? (
+            <form onSubmit={handleSaveAllHours} className="space-y-4">
+              {/* Quick Schedule Presets */}
+              <div className="bg-surface border border-line rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-muted">Quick Schedule Presets:</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraftHours((prev) =>
+                        prev.map((h) => ({ ...h, isOpen: true, openTime: '09:00', closeTime: '18:00' }))
+                      );
+                      setHoursDirty(true);
+                    }}
+                    className="px-3 py-1.5 rounded-lg border border-line bg-elevated text-xs font-medium text-ink hover:border-accent cursor-pointer"
+                  >
+                    Standard (09:00 – 18:00)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraftHours((prev) =>
+                        prev.map((h) => ({ ...h, isOpen: true, openTime: '11:30', closeTime: '23:00' }))
+                      );
+                      setHoursDirty(true);
+                    }}
+                    className="px-3 py-1.5 rounded-lg border border-line bg-elevated text-xs font-medium text-ink hover:border-accent cursor-pointer"
+                  >
+                    Hospitality / Dining (11:30 – 23:00)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraftHours((prev) =>
+                        prev.map((h) => ({ ...h, isOpen: true, openTime: '00:00', closeTime: '23:59' }))
+                      );
+                      setHoursDirty(true);
+                    }}
+                    className="px-3 py-1.5 rounded-lg border border-line bg-elevated text-xs font-medium text-ink hover:border-accent cursor-pointer"
+                  >
+                    24 Hours
+                  </button>
+                  {draftHours[0] && (
                     <button
                       type="button"
-                      onClick={() => handleToggleHour(h, !h.isOpen)}
-                      className="px-3 py-1.5 rounded-lg border border-line text-xs font-medium text-ink hover:bg-elevated cursor-pointer"
+                      onClick={() => {
+                        const first = draftHours[0];
+                        setDraftHours((prev) =>
+                          prev.map((h) => ({
+                            ...h,
+                            isOpen: first.isOpen,
+                            openTime: first.openTime,
+                            closeTime: first.closeTime,
+                            serviceNotes: first.serviceNotes,
+                          }))
+                        );
+                        setHoursDirty(true);
+                      }}
+                      className="px-3 py-1.5 rounded-lg border border-line bg-surface text-xs font-medium text-accent hover:border-accent cursor-pointer"
                     >
-                      {h.isOpen ? 'Set closed' : 'Set open'}
+                      Copy {draftHours[0].dayOfWeek} to All
                     </button>
                   )}
                 </div>
               </div>
-            ))}
-          </div>
+
+              <div className="bg-surface border border-line rounded-2xl divide-y divide-line">
+                {draftHours.map((h, idx) => (
+                  <div
+                    key={h.id || h.dayOfWeek}
+                    className="p-4 px-5 grid grid-cols-1 lg:grid-cols-12 items-center gap-3"
+                  >
+                    <div className="lg:col-span-3 flex items-center justify-between lg:justify-start gap-3">
+                      <span className="font-semibold text-sm text-ink w-24">{h.dayOfWeek}</span>
+                      <label className="inline-flex items-center gap-2 text-xs text-ink cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={h.isOpen}
+                          onChange={(e) => {
+                            const nextOpen = e.target.checked;
+                            setDraftHours((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, isOpen: nextOpen } : row))
+                            );
+                            setHoursDirty(true);
+                          }}
+                          className="w-4 h-4 accent-[#D65D38]"
+                        />
+                        <span>{h.isOpen ? 'Open' : 'Closed'}</span>
+                      </label>
+                    </div>
+
+                    <div className="lg:col-span-4 flex items-center gap-2">
+                      <input
+                        type="time"
+                        aria-label={`${h.dayOfWeek} opening time`}
+                        disabled={!h.isOpen}
+                        value={h.openTime}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setDraftHours((prev) =>
+                            prev.map((row, i) => (i === idx ? { ...row, openTime: v } : row))
+                          );
+                          setHoursDirty(true);
+                        }}
+                        className="h-9 px-2.5 rounded-xl bg-elevated border border-line text-xs font-mono text-ink disabled:opacity-45"
+                      />
+                      <span className="text-xs text-muted">to</span>
+                      <input
+                        type="time"
+                        aria-label={`${h.dayOfWeek} closing time`}
+                        disabled={!h.isOpen}
+                        value={h.closeTime}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setDraftHours((prev) =>
+                            prev.map((row, i) => (i === idx ? { ...row, closeTime: v } : row))
+                          );
+                          setHoursDirty(true);
+                        }}
+                        className="h-9 px-2.5 rounded-xl bg-elevated border border-line text-xs font-mono text-ink disabled:opacity-45"
+                      />
+                    </div>
+
+                    <div className="lg:col-span-5">
+                      <input
+                        type="text"
+                        aria-label={`${h.dayOfWeek} service notes`}
+                        value={h.serviceNotes}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setDraftHours((prev) =>
+                            prev.map((row, i) => (i === idx ? { ...row, serviceNotes: v } : row))
+                          );
+                          setHoursDirty(true);
+                        }}
+                        placeholder="Service notes (e.g., Lunch & Dinner · Acoustic Live)"
+                        className="w-full h-9 px-3 rounded-xl bg-elevated border border-line text-xs text-ink"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </form>
+          ) : (
+            <div className="space-y-3">
+              <div className="px-4 py-3 rounded-xl bg-elevated border border-line text-xs text-muted flex items-center gap-2">
+                <SolarIcon name="lock-keyhole" size={15} className="text-muted shrink-0" />
+                <span>
+                  Read-only schedule — your current role does not hold direct edit authority over {listing.name}&apos;s operating hours.
+                </span>
+              </div>
+              <div className="bg-surface border border-line rounded-2xl divide-y divide-line">
+                {operatingHours.map((h) => (
+                  <div key={h.id} className="p-4 px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="font-semibold text-ink">{h.dayOfWeek}</div>
+                      <div className="text-xs text-muted">{h.serviceNotes}</div>
+                    </div>
+                    <span className="font-mono text-xs text-ink tabular-nums">
+                      {h.isOpen ? `${h.openTime} – ${h.closeTime}` : 'Closed'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </>
       )}
 

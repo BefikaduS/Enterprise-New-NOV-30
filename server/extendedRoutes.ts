@@ -1040,6 +1040,61 @@ export function registerExtendedRoutes(apiRouter: Router): void {
     res.json({ publicListing: saved, temporaryCredential: tempCred });
   });
 
+  /** Updates only Opening & Closing Hours on a brand's public listing when the role permits `brand.update`. */
+  apiRouter.patch('/brands/:brandId/public-listing/hours', requireAuth, requirePermission('brand.update'), (req, res) => {
+    const { brandId } = req.params;
+    if (!canAccessBrand(req.auth!, brandId)) {
+      res.status(403).json({ error: 'Access denied.' });
+      return;
+    }
+    const existing = db.prepare('SELECT * FROM brand_public_listings WHERE brand_id = ?').get(brandId) as any;
+    if (!existing) {
+      res.status(404).json({ error: 'Public listing not found for this brand.' });
+      return;
+    }
+    const parsed = z
+      .object({
+        openingHours: z
+          .array(
+            z.object({
+              day: z.string(),
+              isOpen: z.boolean(),
+              openTime: z.string(),
+              closeTime: z.string(),
+              notes: z.string().optional().default(''),
+            })
+          )
+          .min(1),
+      })
+      .safeParse(req.body);
+
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid opening hours schedule.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    db.prepare('UPDATE brand_public_listings SET opening_hours_json = ?, updated_at = ? WHERE brand_id = ?').run(
+      JSON.stringify(parsed.data.openingHours),
+      now,
+      brandId
+    );
+    const updated = mapPublicListingRow(
+      db.prepare('SELECT * FROM brand_public_listings WHERE brand_id = ?').get(brandId)
+    );
+    recordActivityLog({
+      scopeType: 'brand',
+      scopeId: brandId,
+      enterpriseId: existing.enterprise_id,
+      brandId,
+      actorName: req.auth!.user.fullName,
+      activity: 'Updated public listing opening & closing hours',
+      affectedResource: updated?.title || brandId,
+    });
+
+    res.json({ publicListing: updated });
+  });
+
   // ============================================================
   // 4. HEAD OFFICE DRAG-AND-DROP BRAND DESIGN BUILDER & APPROVALS
   // ============================================================
@@ -2406,6 +2461,194 @@ export function registerExtendedRoutes(apiRouter: Router): void {
         info: items.filter((i) => i.severity === 'info').length,
       },
       lastUpdatedAt: new Date().toISOString(),
+    });
+  });
+
+  // ============================================================
+  // 7. BRANCH FACILITY BRANDS (HEAD OFFICE CONTROLLED SWITCH)
+  // ============================================================
+
+  apiRouter.get('/branches/:branchId/brands', requireAuth, (req, res) => {
+    const { branchId } = req.params;
+    if (!canAccessBranch(req.auth!, branchId)) {
+      res.status(403).json({ error: 'Access denied.' });
+      return;
+    }
+    const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as any;
+    if (!branch) {
+      res.status(404).json({ error: 'Branch not found.' });
+      return;
+    }
+    const rows = db
+      .prepare(`SELECT * FROM brands WHERE branch_id = ? AND status != 'archived' ORDER BY created_at DESC`)
+      .all(branchId) as any[];
+    const brands = rows.map((b) => {
+      const ind = b.industry_id ? (db.prepare('SELECT name FROM industries WHERE id = ?').get(b.industry_id) as any) : null;
+      const mgr = b.assigned_admin_id
+        ? (db.prepare('SELECT full_name FROM users WHERE id = ?').get(b.assigned_admin_id) as any)
+        : null;
+      const pub = db.prepare('SELECT status FROM brand_public_listings WHERE brand_id = ?').get(b.id) as any;
+      return {
+        id: b.id,
+        enterpriseId: b.enterprise_id,
+        branchId: b.branch_id,
+        branchName: branch.name,
+        name: b.name,
+        category: b.category,
+        industryId: b.industry_id,
+        industryName: ind?.name || b.category,
+        description: b.description,
+        website: b.website,
+        contactEmail: b.contact_email,
+        contactPhone: b.contact_phone,
+        status: b.status,
+        assignedAdminId: b.assigned_admin_id,
+        assignedAdminName: mgr?.full_name || null,
+        hasPublicListing: Boolean(pub),
+        publicListingStatus: pub?.status || null,
+        createdAt: b.created_at,
+        updatedAt: b.updated_at,
+      };
+    });
+    res.json({
+      allowBrandCreation: Boolean(branch.allow_brand_creation),
+      brands,
+    });
+  });
+
+  /**
+   * Allows a Branch Manager (when Head Office has enabled `allow_brand_creation` on the branch)
+   * or Head Office / Super Admin to create a sub-brand inside the branch facility.
+   */
+  apiRouter.post('/branches/:branchId/brands', requireAuth, (req, res) => {
+    const auth = req.auth!;
+    const { branchId } = req.params;
+    if (!canAccessBranch(auth, branchId)) {
+      res.status(403).json({ error: 'Access denied to this branch.' });
+      return;
+    }
+    const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId) as any;
+    if (!branch) {
+      res.status(404).json({ error: 'Branch not found.' });
+      return;
+    }
+    const isHoOrSa = isHeadOfficeOrSuperAdmin(req, branch.enterprise_id);
+    if (!isHoOrSa && !branch.allow_brand_creation) {
+      res.status(403).json({
+        error: 'Branch facility brand creation is disabled. Ask Headquarters to turn on the facility brand switch for this branch.',
+      });
+      return;
+    }
+
+    const parsed = z
+      .object({
+        name: z.string().min(2),
+        category: z.string().min(2),
+        industryId: z.string().optional(),
+        description: z.string().optional().default(''),
+        website: z.string().optional().default(''),
+        contactEmail: z.string().email().optional(),
+        contactPhone: z.string().optional().default(''),
+        assignSelfAsManager: z.boolean().optional().default(true),
+      })
+      .safeParse(req.body);
+
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Brand name and category are required.' });
+      return;
+    }
+
+    const ent = db.prepare('SELECT * FROM enterprises WHERE id = ?').get(branch.enterprise_id) as any;
+    const d = parsed.data;
+    const resolvedIndustryId = d.industryId || ent?.primary_industry_id || 'ind-hosp';
+    const now = new Date().toISOString();
+    const brandId = `brand-${crypto.randomBytes(4).toString('hex')}`;
+    const assignCreator = !isHoOrSa || d.assignSelfAsManager;
+
+    db.transaction(() => {
+      db.prepare(
+        `INSERT INTO brands (
+          id, enterprise_id, branch_id, name, category, industry_id, description,
+          website, contact_email, contact_phone, status, assigned_admin_id, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`
+      ).run(
+        brandId,
+        branch.enterprise_id,
+        branchId,
+        d.name.trim(),
+        d.category.trim(),
+        resolvedIndustryId,
+        d.description || '',
+        d.website || '',
+        d.contactEmail || branch.contact_email,
+        d.contactPhone || branch.contact_phone,
+        assignCreator ? auth.user.id : null,
+        now,
+        now
+      );
+
+      // Grant the creating Branch Manager direct brand management access so it appears in their workspace switcher
+      if (!isHoOrSa) {
+        db.prepare(
+          `INSERT INTO role_assignments (
+            id, user_id, role, scope_type, scope_id, scope_name,
+            enterprise_id, brand_id, listing_id, branch_id, permissions_json, status, created_at
+          ) VALUES (?, ?, 'brand_admin', 'brand', ?, ?, ?, ?, NULL, ?, ?, 'active', ?)`
+        ).run(
+          `asg-${crypto.randomBytes(4).toString('hex')}`,
+          auth.user.id,
+          brandId,
+          `${d.name.trim()} (${branch.name})`,
+          branch.enterprise_id,
+          brandId,
+          branchId,
+          JSON.stringify(ROLE_DEFAULT_PERMISSIONS.brand_admin),
+          now
+        );
+      }
+    })();
+
+    recordAuditLog({
+      actorId: auth.user.id,
+      actorName: auth.user.fullName,
+      actorRole: auth.user.primaryAssignment?.role || 'branch_manager',
+      action: 'branch.brand_create',
+      resource: 'Brand',
+      resourceId: brandId,
+      enterpriseId: branch.enterprise_id,
+      enterpriseName: ent?.display_name,
+      after: { name: d.name.trim(), branchId, branchName: branch.name },
+      ipAddress: getClientIp(req),
+    });
+    recordActivityLog({
+      scopeType: 'enterprise',
+      scopeId: branch.enterprise_id,
+      enterpriseId: branch.enterprise_id,
+      brandId,
+      actorName: auth.user.fullName,
+      activity: `Added facility brand "${d.name.trim()}" inside ${branch.name}`,
+      affectedResource: d.name.trim(),
+    });
+
+    const createdRow = db.prepare('SELECT * FROM brands WHERE id = ?').get(brandId) as any;
+    res.status(201).json({
+      brand: {
+        id: createdRow.id,
+        enterpriseId: createdRow.enterprise_id,
+        branchId: createdRow.branch_id,
+        branchName: branch.name,
+        name: createdRow.name,
+        category: createdRow.category,
+        industryId: createdRow.industry_id,
+        description: createdRow.description,
+        website: createdRow.website,
+        contactEmail: createdRow.contact_email,
+        contactPhone: createdRow.contact_phone,
+        status: createdRow.status,
+        assignedAdminId: createdRow.assigned_admin_id,
+        createdAt: createdRow.created_at,
+        updatedAt: createdRow.updated_at,
+      },
     });
   });
 }
